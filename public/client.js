@@ -359,7 +359,8 @@ function renderPlay() {
 // After the last pick: show everyone's choice with the buckets shaking, then the leaderboard.
 let revealed = 0;       // results seq whose reveal has finished
 let revealTimer = null;
-let revealStage = { seq: 0, amounts: false };   // amounts appear once the shaking stops
+let revealStage = { seq: 0, spill: false, amounts: false };   // shake, then spill, then amounts
+const SPILL_MS = 1900;
 const SHAKE_MS = 2000;
 
 // The yellow button turns into "Continue" once the amounts are showing.
@@ -372,17 +373,33 @@ function renderReveal() {
   const r = state.results;
   show('screen-play');
   renderTopbar(i => (i === state.seat ? r.before[i] - r.spent[i] : r.before[i]));
-  if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, amounts: false };
+  if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, spill: false, amounts: false };
   const showAmounts = revealStage.amounts;
+  const spilling = revealStage.spill && !showAmounts;
+  const spill = r.spill || [0, 0, 0];
   const roundTiers = r.tiers || [0, 0, 0];
   setBucketTiers(roundTiers);   // upgrades are shown on their own screen after the leaderboard
   setDragon(r.dragon ?? null);
   for (const b of $$('.bucket')) {
     b.classList.remove('sel', 'blocked');
-    b.classList.toggle('shake', !showAmounts);
+    b.classList.toggle('shake', !showAmounts && !spilling);
   }
   for (const a of $$('.amount')) {
     const n = r.amounts[Number(a.dataset.b)];
+    if (spilling) {
+      const lost = spill[Number(a.dataset.b)];
+      if (lost > 0 && a.dataset.seq !== 'spill' + r.seq) {     // "-4 (coin)" for chosen buckets
+        a.dataset.seq = 'spill' + r.seq;
+        const coin = document.createElement('img');
+        coin.src = '/assets/point.png';
+        a.classList.add('lost');
+        a.classList.remove('eaten');
+        a.replaceChildren(`−${lost}`, coin);
+        a.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 400, delay: 300, fill: 'backwards' });
+      } else if (!(lost > 0)) a.replaceChildren();
+      continue;
+    }
+    a.classList.remove('lost');
     if (!showAmounts || n == null) { a.replaceChildren(); continue; }   // not chosen: nothing shown
     if (a.dataset.seq === String(r.seq)) continue;                      // already showing
     a.dataset.seq = r.seq;
@@ -410,7 +427,11 @@ function renderReveal() {
   }
   $('#put').classList.add('hidden');
   for (const b of $$('.step')) b.classList.add('hidden');
-  $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
+  $('#status').replaceChildren(showAmounts ? '' : spilling ? 'Overflow!' : 'Everyone has chosen!');
+  if (spilling && spilledSeq !== r.seq) {          // coins pour out of the overfull buckets
+    spilledSeq = r.seq;
+    spill.forEach((lost, k) => { if (lost) spillCoins(k, lost > 0 ? lost : 5, (r.tierCapacity || state.tierCapacity || [10, 15, 20])[roundTiers[k]]); });
+  }
   $('#you-put').replaceChildren(...youPutNodes(r.myBet, roundTiers));
   $('#you-put').classList.remove('hidden');
   $('#action').textContent = showAmounts ? 'Continue' : 'Pick';
@@ -418,16 +439,56 @@ function renderReveal() {
 
   if (!revealTimer && !showAmounts) {
     const seq = r.seq;
-    revealTimer = setTimeout(() => {
+    const overflowed = spill.some(Boolean);
+    revealTimer = setTimeout(() => {   // shake -> spill (if a bucket overflowed) -> amounts
       revealTimer = null;
-      revealStage = { seq, amounts: true };
+      revealStage = overflowed && !revealStage.spill
+        ? { seq, spill: true, amounts: false }
+        : { seq, spill: overflowed, amounts: true };
       render();
-    }, SHAKE_MS);
+    }, revealStage.spill ? SPILL_MS : SHAKE_MS);
   }
 }
 
 let animatedSeq = 0;
 let stackAnim = null;
+
+// Overflow: coins jump out of bucket k's mouth, fall past it and fade into the void.
+// A small "max N" shows the bucket's capacity while it happens.
+let spilledSeq = 0;
+function spillCoins(k, count, capacity) {
+  const fx = $('#fx');
+  const cx = [150, 300, 450][k], mouthY = 198 + extraHeight / 2;
+  const n = Math.min(count, 10);
+  for (let i = 0; i < n; i++) {
+    const img = document.createElement('img');
+    img.src = '/assets/point.png';
+    fx.appendChild(img);
+    const side = i % 2 ? 1 : -1;
+    const x0 = cx - 23 + (Math.random() - 0.5) * 30, y0 = mouthY - 23;
+    const x1 = x0 + side * (30 + Math.random() * 30), y1 = y0 - 40 - Math.random() * 30;
+    const x2 = x1 + side * (30 + Math.random() * 50), y2 = y0 + 230 + Math.random() * 60;
+    const anim = img.animate([
+      { transform: `translate(${x0}px, ${y0}px) scale(.6) rotate(0)`, opacity: 1 },
+      { transform: `translate(${x1}px, ${y1}px) scale(.75) rotate(${side * 90}deg)`, opacity: 1, offset: .3 },
+      { transform: `translate(${x2}px, ${y2}px) scale(.55) rotate(${side * 300}deg)`, opacity: 0 },
+    ], { duration: 1100, delay: i * 110, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'backwards' });
+    anim.onfinish = () => img.remove();
+  }
+  const art = $(`.bucket[data-b="${k}"] .art`);
+  art.animate([                                  // the bucket tips as it overflows
+    { transform: 'rotate(0)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(6deg)' },
+    { transform: 'rotate(-4deg)' }, { transform: 'rotate(0)' },
+  ], { duration: 900 + n * 110, easing: 'ease-in-out' });
+  const cap = document.createElement('div');      // "max 10"
+  cap.className = 'cap-tag';
+  cap.textContent = `max ${capacity}`;
+  cap.style.left = cx - 50 + 'px';
+  cap.style.top = 122 + extraHeight / 2 + 'px';
+  fx.appendChild(cap);
+  cap.animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .8 }, { opacity: 0 }],
+    { duration: SPILL_MS, fill: 'forwards' }).onfinish = () => cap.remove();
+}
 
 // ---- Dragon intro: shown once, after the round in which someone reached 20 ---
 let dragonShown = -1;        // results seq whose dragon intro was dismissed
@@ -495,7 +556,8 @@ function renderUpgrade() {
       $('#up-text').replaceChildren(...r.upgraded.map(k => {
         const line = document.createElement('div');
         const t = r.newTiers[k];
-        line.append(miniBucket(k, r.newTiers), `is now ${TIER_NAMES[t]}! +${bonus[t]}`, coinSprite(), 'every round');
+        const cap = state.tierCapacity || [10, 15, 20];
+        line.append(miniBucket(k, r.newTiers), `is now ${TIER_NAMES[t]}! Holds ${cap[t]}`, coinSprite(), `· +${bonus[t]}`, coinSprite(), 'every round');
         return line;
       }));
       upgradeAnim.done = true;
@@ -517,7 +579,7 @@ function resetRoundUI() {
   clearTimeout(upgradeTimer);
   upgradeTimer = null;
   animatedSeq = 0;
-  revealStage = { seq: 0, amounts: false };
+  revealStage = { seq: 0, spill: false, amounts: false };
   clearTimeout(revealTimer);
   revealTimer = null;
   clearTimeout(stackAnim);

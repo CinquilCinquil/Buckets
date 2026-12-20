@@ -20,6 +20,9 @@ const TIERS = ['normal', 'silver', 'golden'];
 const SILVER_AT = 10;     // more than 10 coins put in -> silver
 const GOLD_AT = 30;       // more than 30 in total (10 + 20 more) -> golden
 const TIER_BONUS = [0, 3, 5];   // coins added each round: normal, silver, golden
+// How many coins a bucket can hold before doubling. Anything above spills out and is
+// lost (bets, left-overs and bonus coins alike); only what's left gets doubled.
+const TIER_CAPACITY = [10, 15, 20];
 
 // The dragon: once any player reaches DRAGON_AT coins it appears for the rest of the
 // game. Each round it sits on a random bucket (everyone can see which) and at the end
@@ -221,7 +224,8 @@ class Room {
       const bonus = TIER_BONUS[this.tiers[k]] * (1 + this.streak[k]);   // public bonus coins
       const carry = this.streak[k] * guessOthers * 1.5 + bonus;          // plus left-overs
       const sharing = 1 + this.picks.filter(p => p === k).length;
-      const score = ((own + guessOthers + carry) * 2) / sharing * (0.75 + Math.random() * 0.5);
+      const inside = Math.min(own + guessOthers + carry, TIER_CAPACITY[this.tiers[k]]);
+      const score = (inside * 2) / sharing * (0.75 + Math.random() * 0.5);
       if (score > bestScore) { bestScore = score; best = k; }
     }
     return best;
@@ -266,6 +270,12 @@ class Room {
     });
     // silver and golden buckets come with bonus coins every round
     for (let k = 0; k < BUCKETS; k++) this.buckets[k] += TIER_BONUS[tiers[k]];
+    // Overflow: anything above the bucket's capacity spills out and is lost.
+    const spilled = this.buckets.map((n, k) => Math.max(0, n - TIER_CAPACITY[tiers[k]]));
+    this.buckets = this.buckets.map((n, k) => n - spilled[k]);
+    // How much spilled is only told for chosen buckets (like their amounts); for the
+    // others everyone just sees that coins spilled (-1).
+    const spill = spilled.map((n, k) => (this.picks.includes(k) ? n : n > 0 ? -1 : 0));
     // What was in each chosen bucket before doubling (shown to everyone after the shake).
     // Buckets nobody chose stay secret.
     const amounts = this.buckets.map((n, k) => (this.picks.includes(k) ? n : null));
@@ -313,6 +323,7 @@ class Room {
       coins,
       gains,
       amounts,
+      spill,                       // coins that overflowed per bucket (-1: some, amount secret)
       tiers,                       // bucket types during the round that just ended
       upgraded,                    // buckets that went up a level at the end of it
       newTiers: this.tiers.slice(), // bucket types from the next round on
@@ -379,6 +390,7 @@ class Room {
       picks: this.picks,
       tiers: this.tiers,
       tierBonus: TIER_BONUS,
+      tierCapacity: TIER_CAPACITY,
       dragon: this.dragon,
       results: r && {
         ...r,

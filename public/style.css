@@ -186,6 +186,11 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   50%      { transform: translateY(-5px); }
 }
 .amount.eaten { color: #999; text-decoration: line-through; }
+.amount.lost { color: #d22; font-weight: 700; }
+#fx .cap-tag {
+  position: absolute; width: 100px; text-align: center;
+  font-size: 18px; font-weight: 700; color: #d22;
+}
 .amount.eaten img { opacity: .4; }
 
 /* Dragon intro screen */
@@ -305,4 +310,4 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   font-size: 26px; text-align: center;
 }
-#up-text > div { display: flex; align-items: center; gap: 6px; }
+#up-text > div { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 22px; }
