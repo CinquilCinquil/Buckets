@@ -10,7 +10,7 @@ const { WebSocketServer } = require('ws');
 // ---- Settings -------------------------------------------------------------
 const PORT = Number(process.env.PORT) || 3000;
 const START_COINS = 1;    // coins each player starts with
-const WIN_COINS = 32;     // first to reach this wins
+const WIN_COINS = 64;     // first to reach this wins
 
 // Bucket upgrades. Every coin a player puts in a bucket counts toward its lifetime
 // total (doubling and bonus coins don't). Past SILVER_AT it becomes silver, past
