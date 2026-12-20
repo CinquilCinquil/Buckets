@@ -208,9 +208,12 @@ class Room {
   // coins at the start of the round, the public picks and which buckets went uncollected.
   botBet(i) {
     const coins = this.seats[i].coins;
-    const amount = coins === 0 ? 0 : Math.max(1, Math.round(coins * (0.3 + Math.random() * 0.5)));
     const choices = [0, 1, 2].filter(k => k !== this.dragon);   // never feed the dragon
-    return { bucket: choices[Math.floor(Math.random() * choices.length)], amount };
+    const bucket = choices[Math.floor(Math.random() * choices.length)];
+    // never put in more than the bucket can hold (its bonus coins take up room too)
+    const room = Math.max(0, TIER_CAPACITY[this.tiers[bucket]] - TIER_BONUS[this.tiers[bucket]]);
+    const want = coins === 0 ? 0 : Math.max(1, Math.round(coins * (0.3 + Math.random() * 0.5)));
+    return { bucket, amount: Math.min(want, room) };
   }
 
   botCollect(i) {
