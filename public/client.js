@@ -102,6 +102,7 @@ function onError(msg) {
 // ---- Local UI state -------------------------------------------------------
 let sel = 0;                       // selected bucket
 let betAmount = 1;                 // coins to put in, changed with the -1/+1/-5/+5 buttons
+let huntAmount = 0;                // coins for the dragon hunt (blue box)
 let seen = JSON.parse(sessionStorage.getItem('buckets-seen') || 'null') || { room: null, seq: 0 };
 let lastPhaseKey = '';
 
@@ -119,7 +120,7 @@ function onState(s) {
     lastPhaseKey = key;
     sel = 0;
     if (s.phase === 'collecting' && s.blocked === 0) sel = 1;
-    if (s.phase === 'betting') betAmount = Math.min(1, s.coins);
+    if (s.phase === 'betting') { betAmount = Math.min(1, s.coins); huntAmount = 0; }
   }
   render();
 }
@@ -223,6 +224,14 @@ function setBucketTiers(tiers, pop = []) {
   }
 }
 
+function bowIcon() {
+  const img = document.createElement('img');
+  img.src = '/assets/bow.png';
+  img.className = 'inline-bow';
+  img.alt = 'dragon hunt';
+  return img;
+}
+
 // A small bucket with its number on it, used in text instead of "bucket 2".
 function miniBucket(b, tiers = tiersNow()) {
   const el = document.createElement('span');
@@ -239,7 +248,9 @@ function miniBucket(b, tiers = tiersNow()) {
 // "You put 3 (coin) in (bucket 2)"
 function youPutNodes(bet, tiers) {
   if (!bet) return [];
-  return [`You put ${bet.amount} `, coinSprite(), ' in ', miniBucket(bet.bucket, tiers)];
+  const nodes = [`You put ${bet.amount} `, coinSprite(), ' in ', miniBucket(bet.bucket, tiers)];
+  if (bet.hunt) nodes.push(` + ${bet.hunt} `, coinSprite(), bowIcon());
+  return nodes;
 }
 
 function renderLobby() {
@@ -275,6 +286,7 @@ function setDragon(k) {
 
 function renderPlay() {
   show('screen-play');
+  for (const d of $$('.dragon')) for (const a of d.getAnimations()) if (a.playState === 'finished') a.cancel();
   setDragon(state.dragon ?? null);
   setBucketTiers(tiersNow());
   renderTopbar(i => (i === state.seat ? state.coins : state.players[i].coins));
@@ -315,14 +327,22 @@ function renderPlay() {
   const action = $('#action');
 
   if (betting) {
+    const hunting = state.dragon != null && !placed;   // Kill dragon box shows
     put.classList.toggle('hidden', placed);
+    $('#screen-play').classList.toggle('hunting', hunting);
+    $('#hunt').classList.toggle('hidden', !hunting);
     betAmount = Math.max(0, Math.min(betAmount, state.coins));
+    huntAmount = hunting ? Math.max(0, Math.min(huntAmount, state.coins - betAmount)) : 0;
     $('#amount').textContent = betAmount;
     $('#have').textContent = state.coins;
+    $('#hunt-amount').textContent = huntAmount;
+    $('#hunt-progress').textContent = `${state.huntFund || 0}/${state.huntGoal || 12}`;
     for (const b of $$('.step')) {
       const d = Number(b.dataset.step);
-      b.classList.toggle('hidden', placed);
-      b.disabled = d < 0 ? betAmount <= 0 : betAmount >= state.coins;
+      const isHunt = b.dataset.target === 'hunt';
+      const mine = isHunt ? huntAmount : betAmount;
+      b.classList.toggle('hidden', placed || (isHunt && !hunting));
+      b.disabled = d < 0 ? mine <= 0 : betAmount + huntAmount >= state.coins;
     }
     action.textContent = 'Place';
     action.disabled = placed;
@@ -337,6 +357,8 @@ function renderPlay() {
     }
   } else {
     put.classList.add('hidden');
+    $('#hunt').classList.add('hidden');
+    $('#screen-play').classList.remove('hunting');
     for (const b of $$('.step')) b.classList.add('hidden');
     action.textContent = 'Pick';
     action.disabled = !myTurn;
@@ -371,12 +393,15 @@ function inRevealAmounts() {
 function renderReveal() {
   const r = state.results;
   show('screen-play');
-  renderTopbar(i => (i === state.seat ? r.before[i] - r.spent[i] : r.before[i]));
+  const huntPaid = i => (r.hunt ? r.hunt.contrib[i] : 0);
+  renderTopbar(i => (i === state.seat ? r.before[i] - r.spent[i] - huntPaid(i) : r.before[i]));
+  $('#hunt').classList.add('hidden');
+  $('#screen-play').classList.remove('hunting');
   if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, amounts: false };
   const showAmounts = revealStage.amounts;
   const roundTiers = r.tiers || [0, 0, 0];
   setBucketTiers(roundTiers);   // upgrades are shown on their own screen after the leaderboard
-  setDragon(r.dragon ?? null);
+  setDragon(r.dragonAt ?? null);
   for (const b of $$('.bucket')) {
     b.classList.remove('sel', 'blocked');
     b.classList.toggle('shake', !showAmounts);
@@ -410,7 +435,15 @@ function renderReveal() {
   }
   $('#put').classList.add('hidden');
   for (const b of $$('.step')) b.classList.add('hidden');
-  $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
+  $('#status').replaceChildren(...(!showAmounts ? ['Everyone has chosen!'] : r.hunt ? huntLine(r) : []));
+  if (showAmounts && r.hunt && r.hunt.killed && slainSeq !== r.seq) {   // the dragon falls
+    slainSeq = r.seq;
+    $(`.bucket[data-b="${r.dragonAt}"] .dragon`).animate([
+      { transform: 'translateY(0) rotate(0)', opacity: 1 },
+      { transform: 'translateY(-20px) rotate(-20deg)', opacity: 1, offset: .25 },
+      { transform: 'translateY(70px) rotate(160deg)', opacity: 0 },
+    ], { duration: 1100, easing: 'ease-in', fill: 'forwards' });
+  }
   $('#you-put').replaceChildren(...youPutNodes(r.myBet, roundTiers));
   $('#you-put').classList.remove('hidden');
   $('#action').textContent = showAmounts ? 'Continue' : 'Pick';
@@ -428,6 +461,24 @@ function renderReveal() {
 
 let animatedSeq = 0;
 let stackAnim = null;
+
+// The hunt after a round: (bow) square 3  triangle 0  circle 2  8/12, or "slain!"
+let slainSeq = 0;
+function huntLine(r) {
+  const h = r.hunt;
+  const line = document.createElement('div');
+  line.className = 'hunt-line';
+  line.append(bowIcon());
+  state.players.forEach((p, i) => line.append(icon(p.symbol), String(h.contrib[i])));
+  line.append(`→ ${Math.min(h.total, h.goal)}/${h.goal}`);
+  if (h.killed) {
+    const s = document.createElement('span');
+    s.className = 'slain';
+    s.textContent = 'slain!';
+    line.append(s);
+  }
+  return [line];
+}
 
 // ---- Dragon intro: shown once, after the round in which someone reached 20 ---
 let dragonShown = -1;        // results seq whose dragon intro was dismissed
@@ -510,6 +561,7 @@ function renderUpgrade() {
 function resetRoundUI() {
   revealed = 0;
   upgradeShown = -1;
+  slainSeq = 0;
   dragonShown = -1;
   dragonIntroSeq = 0;
   clearTimeout(dragonTimer);
@@ -627,7 +679,9 @@ for (const b of $$('.bucket')) b.onclick = () => pick(Number(b.dataset.b));
 
 for (const b of $$('.step')) b.onclick = () => {
   if (!state || state.phase !== 'betting' || state.myBet) return;
-  betAmount = Math.max(0, Math.min(state.coins, betAmount + Number(b.dataset.step)));
+  const d = Number(b.dataset.step);
+  if (b.dataset.target === 'hunt') huntAmount = Math.max(0, Math.min(state.coins - betAmount, huntAmount + d));
+  else betAmount = Math.max(0, Math.min(state.coins - huntAmount, betAmount + d));
   render();
 };
 
@@ -639,9 +693,9 @@ $('#action').onclick = () => {
     return;
   }
   if (state.phase === 'betting' && !state.myBet) {
-    const amount = betAmount;
-    if (amount < 0 || amount > state.coins) { flash($('#put')); return; }
-    send({ type: 'bet', bucket: sel, amount });
+    const amount = betAmount, hunt = state.dragon != null ? huntAmount : 0;
+    if (amount < 0 || hunt < 0 || amount + hunt > state.coins) { flash($('#put')); return; }
+    send({ type: 'bet', bucket: sel, amount, hunt });
     flyCoins(amount, sel);
   } else if (state.phase === 'collecting' && state.current === state.seat && !isBlocked(sel)) {
     send({ type: 'collect', bucket: sel });
