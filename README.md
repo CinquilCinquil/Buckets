@@ -1,0 +1,27 @@
+# Buckets
+
+A three-player browser game for phones. Each round, players secretly put coins into one of three buckets, then take turns choosing a bucket to collect from. Buckets double before they are paid out, shared buckets are split, and the first player to reach 32 coins wins.
+
+## Run it
+
+```
+npm install
+npm start
+```
+
+Open `http://localhost:3000`, or the network address the server prints, on up to three phones on the same Wi-Fi. One player creates a room and shares its 4-letter code; the others join with it. The room's creator can fill empty seats with bots.
+
+## Rules
+
+- Everyone starts with 1 coin.
+- **Place:** choose a bucket and how many of your coins to put in it. Bets are secret.
+- **Collect:** players pick a bucket in order of who had the most coins at the start of the round (ties are random). You can't collect from the same bucket two rounds in a row.
+- Every bucket doubles, and each chosen bucket is split evenly between the players who chose it (leftover coins are removed). Coins in a bucket nobody chose stay there for later rounds.
+- The first player to reach 32 coins wins.
+
+## Files
+
+- `server.js`: web server and game logic (rooms, rounds, bots)
+- `public/`: the game page (`index.html`, `client.js`, `style.css`)
+- `assets/`: sprites
+- `screens/`: screen mockups

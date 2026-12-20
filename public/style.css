@@ -1,0 +1,227 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+  font-family: "Segoe UI", Tahoma, Verdana, system-ui, sans-serif;
+  color: #111;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* The whole game is laid out on a 600x800 stage (same as the mockups)
+   that is scaled to fit the phone screen. */
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 600px;
+  height: 800px;
+  transform-origin: top center;
+}
+
+.screen, .screen > * { position: absolute; }
+.screen { inset: 0; }
+.hidden { display: none !important; }
+
+img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.box {
+  border: 1.5px solid #222;
+  border-radius: 10px;
+  background: #fff;
+}
+
+/* Player badge */
+#badge {
+  position: absolute;
+  left: 3px; top: 3px; width: 77px; height: 70px;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 2;
+}
+
+.icon {
+  display: inline-block;
+  width: 26px; height: 26px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  vertical-align: middle;
+}
+.icon.big { width: 28px; height: 28px; }
+
+#notice {
+  position: absolute;
+  left: 100px; right: 10px; top: 20px;
+  text-align: center;
+  font-size: 20px;
+  color: #c00;
+  z-index: 3;
+}
+
+/* Home */
+.title { left: 0; right: 0; top: 150px; text-align: center; font-size: 56px; font-weight: 600; }
+.home-create { top: 300px !important; height: 110px !important; cursor: pointer !important; }
+.home-or { left: 0; right: 0; top: 440px; text-align: center; font-size: 22px; color: #666; }
+.home-code { top: 485px !important; height: 120px !important; justify-content: center !important; padding: 0 !important; }
+#code {
+  width: 130px; margin-left: 14px;
+  border: 0; border-bottom: 2px solid #111; background: transparent;
+  font: inherit; letter-spacing: 6px; text-transform: uppercase; text-align: center;
+  color: #111; padding: 0; outline: none;
+}
+#home-error { left: 40px; right: 40px; top: 765px; text-align: center; font-size: 22px; color: #c00; }
+
+/* Top bar: everyone's coins */
+#topbar {
+  position: absolute;
+  left: 2px; top: 2px; right: 2px; height: 34px;
+  display: flex; align-items: center;
+}
+.tb-item {
+  width: 122px; height: 34px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 4px;
+  font-size: 28px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+}
+.tb-item.me { border-color: #222; }
+.tb-item .icon { width: 23px; height: 23px; }
+.tb-item img { width: 19px; height: 19px; }
+
+#you-put { left: 40px; right: 40px; top: 440px; text-align: center; font-size: 24px; }
+
+/* Effects layer (flying coins) */
+#fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+#fx img { position: absolute; width: 46px; height: 46px; left: 0; top: 0; }
+
+/* Buckets shaking when everyone has picked */
+.bucket.shake img { animation: shake .45s ease-in-out infinite; transform-origin: 50% 90%; }
+.bucket.shake[data-b="1"] img { animation-delay: -.15s; }
+.bucket.shake[data-b="2"] img { animation-delay: -.3s; }
+@keyframes shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-9deg) translateY(-2px); }
+  45% { transform: rotate(8deg); }
+  70% { transform: rotate(-5deg) translateY(-1px); }
+  85% { transform: rotate(3deg); }
+}
+
+/* Coins in each chosen bucket, shown after the shake */
+.amount {
+  top: 322px; width: 116px; height: 40px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 26px;
+}
+.amount img { width: 24px; height: 24px; }
+.amount .x2 { font-size: 20px; font-weight: 700; color: #e08a00; margin-left: 2px; }
+
+/* Lobby */
+.lobby-label { left: 0; right: 0; top: 120px; text-align: center; font-size: 24px; color: #666; }
+.lobby-code { left: 0; right: 0; top: 150px; text-align: center; font-size: 84px; font-weight: 600; letter-spacing: 12px; user-select: text; -webkit-user-select: text; }
+.lobby-text { left: 0; right: 0; top: 300px; text-align: center; font-size: 28px; }
+.lobby-players {
+  left: 0; right: 0; top: 350px;
+  display: flex; gap: 30px; justify-content: center;
+}
+.lobby-players .icon { width: 48px; height: 48px; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 70px; }
+.slot-tag { height: 22px; font-size: 18px; color: #666; }
+.slot.removable { cursor: pointer; }
+#lobby-hint { left: 0; right: 0; top: 445px; text-align: center; font-size: 20px; color: #666; }
+#add-bot { top: 485px; height: 110px; cursor: pointer; }
+.lobby-players .icon.empty { opacity: .15; }
+
+/* Bucket row */
+.label {
+  top: 80px; width: 80px; height: 75px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+}
+
+.bucket {
+  top: 170px; width: 116px; height: 108px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.bucket.sel { border-color: #ffc000; }
+.bucket img { width: 80px; height: 85px; }
+.bucket.blocked { opacity: .3; cursor: default; }
+
+.last-picked { font-size: 18px; font-weight: 600; color: #e08a00; white-space: nowrap; }
+.picks {
+  top: 284px; width: 116px; height: 32px;
+  display: flex; gap: 8px; justify-content: center; align-items: center;
+}
+
+#status {
+  left: 40px; right: 40px; top: 330px; height: 36px;
+  text-align: center; font-size: 24px;
+  display: flex; gap: 8px; justify-content: center; align-items: center;
+}
+
+/* Buttons */
+.btn {
+  left: 145px; width: 295px;
+  border: 1.5px solid #222;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 30px;
+  color: #111;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.btn:disabled, .btn.disabled { opacity: .45; cursor: default; }
+.pink   { top: 370px; height: 102px; background: #ff14dc; justify-content: flex-start; padding-left: 14px; gap: 6px; }
+.cyan   { top: 485px; height: 120px; background: #83fcf8; cursor: default; }
+.orange { top: 617px; height: 133px; background: #ffcf3c; }
+.orange:active:not(:disabled) { filter: brightness(.93); }
+
+#amount {
+  width: 62px;
+  border: 0;
+  border-bottom: 2px solid #111;
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  color: #111;
+  padding: 0;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+#amount::-webkit-outer-spin-button,
+#amount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.coin { width: 56px; height: 56px; margin-left: 10px; }
+
+.arrow {
+  top: 515px; width: 30px; height: 48px;
+  padding: 0; border: 0; background: none; cursor: pointer;
+}
+.arrow svg { width: 27px; height: 45px; fill: none; stroke: #222; stroke-width: 2; }
+.arrow:disabled { opacity: .3; }
+
+/* Leaderboard */
+#win-line {
+  left: 100px; width: 375px; height: 0;
+  border-top: 3px dashed #6ff0f8;
+}
+#win-label { left: 490px; font-size: 22px; color: #6ff0f8; }
+#win-title {
+  left: 100px; right: 20px; top: 110px;
+  text-align: center; font-size: 34px; font-weight: 600;
+  display: flex; gap: 10px; justify-content: center; align-items: center;
+}
+#baseline { left: 100px; top: 537px; width: 405px; height: 3px; background: #111; }
+#stacks { inset: 0; }
+.stack { position: absolute; width: 46px; }
+.stack img { position: absolute; left: 0; width: 46px; height: 46px; }
+.stack .icon { position: absolute; left: 10px; }
+.count { position: absolute; top: 555px; width: 100px; text-align: center; font-size: 28px; }
+.gain { position: absolute; top: 592px; width: 160px; text-align: center; font-size: 16px; color: #888; }

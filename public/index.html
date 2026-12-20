@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#ffffff">
+  <title>Buckets</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <!-- Player badge (top left, on every screen) -->
+    <div id="badge" class="box hidden"><span class="icon big" id="badge-icon"></span></div>
+    <div id="notice" class="hidden"></div>
+    <!-- Everyone's coins (screens 1 and 2) -->
+    <div id="topbar" class="hidden"></div>
+
+    <!-- Home: create a room or join one by code -->
+    <section id="screen-home" class="screen">
+      <div class="title">Buckets</div>
+      <button id="create" class="btn cyan home-create">Create room</button>
+      <div class="home-or">or join a room</div>
+      <label class="btn pink home-code">
+        Code <input id="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <button id="join" class="btn orange">Join</button>
+      <div id="home-error"></div>
+    </section>
+
+    <!-- Lobby: waiting for 3 players -->
+    <section id="screen-lobby" class="screen hidden">
+      <div class="lobby-label">Room code</div>
+      <div class="lobby-code" id="lobby-code"></div>
+      <div class="lobby-text" id="lobby-text"></div>
+      <div class="lobby-players" id="lobby-players"></div>
+      <div id="lobby-hint"></div>
+      <button id="add-bot" class="btn cyan hidden">Add bot</button>
+      <button id="leave" class="btn orange">Leave</button>
+    </section>
+
+    <!-- Place (screen 1) and Collect (screen 2) share the bucket row -->
+    <section id="screen-play" class="screen hidden">
+      <div class="label box" style="left:145px">1</div>
+      <div class="label box" style="left:250px">2</div>
+      <div class="label box" style="left:350px">3</div>
+
+      <div class="bucket" data-b="0" style="left:125px"><img src="/assets/bucket.png" alt="Bucket 1"></div>
+      <div class="bucket" data-b="1" style="left:230px"><img src="/assets/bucket.png" alt="Bucket 2"></div>
+      <div class="bucket" data-b="2" style="left:332px"><img src="/assets/bucket.png" alt="Bucket 3"></div>
+
+      <div class="picks" data-b="0" style="left:125px"></div>
+      <div class="picks" data-b="1" style="left:230px"></div>
+      <div class="picks" data-b="2" style="left:332px"></div>
+
+      <div class="amount" data-b="0" style="left:125px"></div>
+      <div class="amount" data-b="1" style="left:230px"></div>
+      <div class="amount" data-b="2" style="left:332px"></div>
+
+      <div id="status"></div>
+      <div id="you-put" class="hidden"></div>
+
+      <label id="put" class="btn pink">
+        Put <input id="amount" type="number" inputmode="numeric" min="0" step="1" autocomplete="off">
+        / <span id="have">0</span> <img src="/assets/point.png" class="coin" alt="coins">
+      </label>
+
+      <button id="prev" class="arrow" style="left:98px" aria-label="Previous bucket">
+        <svg viewBox="0 0 27 45"><path d="M25 2 L3 22.5 L25 43"/></svg>
+      </button>
+      <div id="bucket-name" class="btn cyan">Bucket 1</div>
+      <button id="next" class="arrow" style="left:456px" aria-label="Next bucket">
+        <svg viewBox="0 0 27 45"><path d="M2 2 L24 22.5 L2 43"/></svg>
+      </button>
+
+      <button id="action" class="btn orange">Place</button>
+    </section>
+
+    <!-- Leaderboard (screen 3) -->
+    <section id="screen-results" class="screen hidden">
+      <div id="win-line"></div>
+      <div id="win-label">Winner</div>
+      <div id="win-title" class="hidden"></div>
+      <div id="stacks"></div>
+      <div id="baseline"></div>
+      <button id="continue" class="btn orange">Continue</button>
+    </section>
+    <!-- Flying coins and other effects draw here -->
+    <div id="fx"></div>
+  </div>
+  <script src="client.js"></script>
+</body>
+</html>

@@ -1,0 +1,561 @@
+// Buckets — browser client.
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const NAMES = { square: 'Square', triangle: 'Triangle', circle: 'Circle' };
+
+// ---- Fit the 600x800 stage to the screen ----------------------------------
+function fit() {
+  const s = Math.min(innerWidth / 600, innerHeight / 800);
+  $('#stage').style.transform = `translateX(-50%) scale(${s})`;
+}
+addEventListener('resize', fit);
+fit();
+
+// ---- Cut the three player icons out of assets/player_icons.png ------------
+// Each icon: its box in the sheet, and the areas inside that box that belong
+// to other icons (the triangle's box overlaps the other two).
+const ICON_BOXES = {
+  square:   { x: 0,  y: 0,  w: 17, h: 17 },
+  circle:   { x: 30, y: 0,  w: 18, h: 18 },
+  triangle: { x: 15, y: 14, w: 18, h: 18, skip: (x, y) => (x < 17 && y < 17) || (x >= 30 && y < 18) },
+};
+const iconUrl = {};
+const sheet = new Image();
+sheet.onload = () => {
+  for (const [name, b] of Object.entries(ICON_BOXES)) {
+    const c = document.createElement('canvas');
+    c.width = b.w; c.height = b.h;
+    const g = c.getContext('2d');
+    g.drawImage(sheet, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+    if (b.skip) {
+      const d = g.getImageData(0, 0, b.w, b.h);
+      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+        if (b.skip(b.x + x, b.y + y)) d.data[(y * b.w + x) * 4 + 3] = 0;
+      }
+      g.putImageData(d, 0, 0);
+    }
+    iconUrl[name] = c.toDataURL();
+  }
+  render();
+};
+sheet.src = '/assets/player_icons.png';
+
+function icon(symbol, cls = '') {
+  const el = document.createElement('span');
+  el.className = 'icon ' + cls;
+  if (iconUrl[symbol]) el.style.backgroundImage = `url(${iconUrl[symbol]})`;
+  el.title = NAMES[symbol] || '';
+  return el;
+}
+
+// ---- Connection -----------------------------------------------------------
+// One id per browser tab, so a reload rejoins the same seat.
+let myId = sessionStorage.getItem('buckets-id');
+if (!myId) {
+  myId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  sessionStorage.setItem('buckets-id', myId);
+}
+
+let ws = null;
+let state = null;
+let connected = false;
+let myRoom = sessionStorage.getItem('buckets-room');  // room to rejoin after a reload
+let homeError = '';
+
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => {
+    connected = true;
+    if (myRoom) send({ type: 'join', id: myId, code: myRoom });
+    render();
+  };
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'error') return onError(msg);
+    if (msg.type === 'state') onState(msg);
+  };
+  ws.onclose = () => { connected = false; render(); setTimeout(connect, 1000); };
+}
+function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function setRoom(code) {
+  myRoom = code;
+  if (code) sessionStorage.setItem('buckets-room', code);
+  else sessionStorage.removeItem('buckets-room');
+}
+
+function onError(msg) {
+  // couldn't (re)join: back to the home screen with the reason
+  if (!state || msg.code === myRoom) { state = null; setRoom(null); }
+  homeError = msg.message;
+  render();
+}
+
+// ---- Local UI state -------------------------------------------------------
+let sel = 0;                       // selected bucket
+let seen = JSON.parse(sessionStorage.getItem('buckets-seen') || 'null') || { room: null, seq: 0 };
+let lastPhaseKey = '';
+
+function onState(s) {
+  if (!state || state.room !== s.room) resetRoundUI();   // new room: its round numbers start over
+  state = s;
+  setRoom(s.room);
+  homeError = '';
+  // first state in a room: don't replay results from before we arrived
+  if (seen.room !== s.room) markSeen(s.results ? s.results.seq : 0);
+  const key = s.room + ':' + s.phase + ':' + (s.results ? s.results.seq : 0);
+  if (key !== lastPhaseKey) {      // new phase: reset bucket selection / input
+    lastPhaseKey = key;
+    sel = 0;
+    if (s.phase === 'collecting' && s.blocked === 0) sel = 1;
+    if (s.phase === 'betting') $('#amount').value = '';
+  }
+  render();
+}
+
+function markSeen(seq) {
+  seen = { room: state.room, seq };
+  sessionStorage.setItem('buckets-seen', JSON.stringify(seen));
+}
+
+// ---- Rendering ------------------------------------------------------------
+function show(id) {
+  for (const sc of $$('.screen')) sc.classList.toggle('hidden', sc.id !== id);
+}
+
+function render() {
+  const badge = $('#badge');
+  const notice = $('#notice');
+  notice.classList.add('hidden');
+
+  if (!connected) {
+    notice.textContent = 'Connecting…';
+    notice.classList.remove('hidden');
+  }
+
+  if (!state) {
+    badge.classList.add('hidden');
+    show('screen-home');
+    $('#home-error').textContent = homeError;
+    $('#create').disabled = $('#join').disabled = !connected || !!myRoom;
+    return;
+  }
+
+  badge.classList.remove('hidden');
+  $('#topbar').classList.add('hidden');
+  $('#badge-icon').replaceWith(Object.assign(icon(state.symbol, 'big'), { id: 'badge-icon' }));
+
+  if (connected) {
+    const gone = state.players.filter(p => p.present && !p.connected);
+    if (state.phase !== 'lobby' && gone.length) {
+      notice.textContent = `Waiting for ${gone.map(p => NAMES[p.symbol]).join(', ')} to reconnect…`;
+      notice.classList.remove('hidden');
+    }
+  }
+
+  const r = state.results;
+  if (r && r.seq > seen.seq) return r.seq > revealed ? renderReveal() : renderResults();
+  if (state.phase === 'lobby') return renderLobby();
+  renderPlay();
+}
+
+// Everyone's coins along the top. Others show what they had at the start of the
+// round (so bets stay secret); you see your own coins as they are now.
+function renderTopbar(coinsOf) {
+  $('#badge').classList.add('hidden');
+  const bar = $('#topbar');
+  bar.classList.remove('hidden');
+  bar.replaceChildren(...state.players.map((p, i) => {
+    const item = document.createElement('div');
+    item.className = 'tb-item' + (i === state.seat ? ' me' : '');
+    const coin = document.createElement('img');
+    coin.src = '/assets/point.png';
+    item.append(icon(p.symbol), String(coinsOf(i)), coin);
+    return item;
+  }));
+}
+
+function youPutText(bet) {
+  if (!bet) return '';
+  return `You put ${bet.amount} coin${bet.amount === 1 ? '' : 's'} in bucket ${bet.bucket + 1}`;
+}
+
+function renderLobby() {
+  show('screen-lobby');
+  $('#lobby-code').textContent = state.room;
+  const n = state.players.filter(p => p.present).length;
+  $('#lobby-text').textContent = `Waiting for players… ${n}/3`;
+  $('#lobby-players').replaceChildren(...state.players.map((p, i) => {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.append(icon(p.symbol, p.present ? '' : 'empty'));
+    const tag = document.createElement('div');
+    tag.className = 'slot-tag';
+    if (i === state.seat) tag.textContent = 'you';
+    else if (p.bot) tag.textContent = state.isHost ? 'bot ✕' : 'bot';
+    slot.append(tag);
+    if (p.bot && state.isHost) {          // the host can tap a bot to remove it
+      slot.classList.add('removable');
+      slot.onclick = () => send({ type: 'removeBot', seat: i });
+    }
+    return slot;
+  }));
+  $('#add-bot').classList.toggle('hidden', !state.isHost || n >= 3);
+  $('#lobby-hint').textContent = state.isHost
+    ? 'Share the code, or fill empty seats with bots'
+    : 'Share the code with a friend';
+}
+
+function renderPlay() {
+  show('screen-play');
+  renderTopbar(i => (i === state.seat ? state.coins : state.players[i].coins));
+  for (const b of $$('.bucket')) b.classList.remove('shake');
+  for (const a of $$('.amount')) { a.replaceChildren(); delete a.dataset.seq; }
+  const youPut = $('#you-put');
+  youPut.textContent = youPutText(state.myBet);
+  youPut.classList.toggle('hidden', state.phase !== 'collecting');
+  const betting = state.phase === 'betting';
+  const myTurn = state.phase === 'collecting' && state.current === state.seat;
+  const placed = betting && !!state.myBet;
+  const canChoose = (betting && !placed) || myTurn;
+
+  // bucket selection
+  for (const b of $$('.bucket')) {
+    const k = Number(b.dataset.b);
+    b.classList.toggle('sel', canChoose && k === sel);
+    b.classList.toggle('blocked', state.phase === 'collecting' && k === state.blocked);
+  }
+  $('#bucket-name').textContent = `Bucket ${sel + 1}`;
+  $('#prev').disabled = $('#next').disabled = !canChoose;
+  $('#bucket-name').classList.toggle('disabled', !canChoose);
+
+  // who collects from which bucket (public during the collect phase)
+  for (const p of $$('.picks')) {
+    const b = Number(p.dataset.b);
+    const icons = state.phase === 'collecting'
+      ? state.players.filter((_, i) => state.picks[i] === b).map(pl => icon(pl.symbol))
+      : [];
+    if (betting && state.blocked === b) {   // remind you which bucket you can't collect from next
+      const tag = document.createElement('span');
+      tag.className = 'last-picked';
+      tag.textContent = 'last picked';
+      icons.push(tag);
+    }
+    p.replaceChildren(...icons);
+  }
+
+  const status = $('#status');
+  const put = $('#put');
+  const action = $('#action');
+
+  if (betting) {
+    put.classList.toggle('hidden', placed);
+    $('#have').textContent = state.coins;
+    $('#amount').max = state.coins;
+    action.textContent = 'Place';
+    action.disabled = placed;
+    if (placed) {
+      const waiting = state.players.filter((_, i) => !state.betDone[i]);
+      status.replaceChildren(
+        `You put ${state.myBet.amount} in bucket ${state.myBet.bucket + 1}. Waiting for `,
+        ...waiting.map(p => icon(p.symbol))
+      );
+      $('#bucket-name').textContent = `Bucket ${state.myBet.bucket + 1}`;
+    } else {
+      status.replaceChildren(`Choose a bucket and how much to put in it`);
+    }
+  } else {
+    put.classList.add('hidden');
+    action.textContent = 'Collect';
+    action.disabled = !myTurn;
+    if (myTurn) {
+      status.replaceChildren(state.blocked != null
+        ? `Your turn — collect from any bucket but ${state.blocked + 1}`
+        : 'Your turn — pick a bucket to collect');
+    } else if (state.picks[state.seat] != null) {
+      status.replaceChildren('Waiting for ', icon(state.players[state.current].symbol), ' to collect…');
+      $('#bucket-name').textContent = `Bucket ${state.picks[state.seat] + 1}`;
+    } else {
+      const ahead = state.order.indexOf(state.seat) - state.order.indexOf(state.current);
+      status.replaceChildren(
+        'Waiting for ', icon(state.players[state.current].symbol),
+        ahead === 1 ? ' — you\'re next' : ' — you\'re last'
+      );
+    }
+  }
+}
+
+// After the last pick: show everyone's choice with the buckets shaking, then the leaderboard.
+let revealed = 0;       // results seq whose reveal has finished
+let revealTimer = null;
+let revealStage = { seq: 0, amounts: false };   // amounts appear once the shaking stops
+const SHAKE_MS = 2000;
+
+// The yellow button turns into "Continue" once the amounts are showing.
+function inRevealAmounts() {
+  const r = state && state.results;
+  return !!r && r.seq > seen.seq && r.seq > revealed && revealStage.seq === r.seq && revealStage.amounts;
+}
+
+function renderReveal() {
+  const r = state.results;
+  show('screen-play');
+  renderTopbar(i => (i === state.seat ? r.before[i] - r.spent[i] : r.before[i]));
+  if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, amounts: false };
+  const showAmounts = revealStage.amounts;
+  for (const b of $$('.bucket')) {
+    b.classList.remove('sel', 'blocked');
+    b.classList.toggle('shake', !showAmounts);
+  }
+  for (const a of $$('.amount')) {
+    const n = r.amounts[Number(a.dataset.b)];
+    if (!showAmounts || n == null) { a.replaceChildren(); continue; }   // not chosen: nothing shown
+    if (a.dataset.seq === String(r.seq)) continue;                      // already showing
+    a.dataset.seq = r.seq;
+    const coin = document.createElement('img');
+    coin.src = '/assets/point.png';
+    const x2 = document.createElement('span');
+    x2.className = 'x2';
+    x2.textContent = '×2';
+    a.replaceChildren(String(n), coin, x2);
+    a.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .7 }, { transform: 'scale(1)' }],
+      { duration: 350, delay: Number(a.dataset.b) * 120, easing: 'ease-out', fill: 'backwards' });
+  }
+  for (const p of $$('.picks')) {
+    const b = Number(p.dataset.b);
+    p.replaceChildren(...state.players.filter((_, i) => r.picks[i] === b).map(pl => icon(pl.symbol)));
+  }
+  $('#put').classList.add('hidden');
+  $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
+  $('#you-put').textContent = youPutText(r.myBet);
+  $('#you-put').classList.remove('hidden');
+  $('#bucket-name').textContent = r.picks[state.seat] != null ? `Bucket ${r.picks[state.seat] + 1}` : '';
+  $('#bucket-name').classList.add('disabled');
+  $('#prev').disabled = $('#next').disabled = true;
+  $('#action').textContent = showAmounts ? 'Continue' : 'Collect';
+  $('#action').disabled = !showAmounts;
+
+  if (!revealTimer && !showAmounts) {
+    const seq = r.seq;
+    revealTimer = setTimeout(() => {
+      revealTimer = null;
+      revealStage = { seq, amounts: true };
+      render();
+    }, SHAKE_MS);
+  }
+}
+
+let animatedSeq = 0;
+let stackAnim = null;
+
+// Forget which rounds were revealed / animated. Round numbers restart in every room,
+// so without this a second room in the same tab would skip its reveals.
+function resetRoundUI() {
+  revealed = 0;
+  animatedSeq = 0;
+  revealStage = { seq: 0, amounts: false };
+  clearTimeout(revealTimer);
+  revealTimer = null;
+  clearTimeout(stackAnim);
+  stackAnim = null;
+}
+
+function renderResults() {
+  show('screen-results');
+  const r = state.results;
+  const BASE = 537, COIN = 46;
+  const max = Math.max(r.winCoins, ...r.coins, ...r.before);
+  const step = Math.min(14, (BASE - 50 - COIN) / Math.max(1, max - 1)); // keep tall stacks on screen
+  const lineY = BASE - (COIN + step * (r.winCoins - 1));
+  $('#win-line').style.top = lineY + 'px';
+  $('#win-label').style.top = (lineY - 14) + 'px';
+
+  const centers = [147, 285, 422];
+  const draw = values => {
+    const nodes = [];
+    values.forEach((n, i) => {
+      const sym = state.players[i].symbol;
+      const height = n > 0 ? COIN + step * (n - 1) : 0;
+      const stack = document.createElement('div');
+      stack.className = 'stack';
+      stack.style.left = centers[i] - COIN / 2 + 'px';
+      stack.style.top = BASE - height + 'px';
+      stack.style.height = height + 'px';
+      for (let k = 0; k < n; k++) {   // bottom coin first, so upper coins draw on top
+        const img = document.createElement('img');
+        img.src = '/assets/point.png';
+        img.style.top = height - COIN - k * step + 'px';
+        stack.appendChild(img);
+      }
+      const ic = icon(sym);
+      ic.style.top = -42 + 'px';
+      stack.appendChild(ic);
+      nodes.push(stack);
+
+      const count = document.createElement('div');
+      count.className = 'count';
+      count.style.left = centers[i] - 50 + 'px';
+      count.textContent = n;
+      nodes.push(count);
+
+      const gain = document.createElement('div');
+      gain.className = 'gain';
+      gain.style.left = centers[i] - 80 + 'px';
+      gain.textContent = r.spent[i] == null ? '' : `you put ${r.spent[i]}, got ${r.gains[i]}`;
+      nodes.push(gain);
+    });
+    $('#stacks').replaceChildren(...nodes);
+  };
+
+  // Stacks grow / shrink from the start of the round to the new totals (once per round).
+  if (animatedSeq !== r.seq) {
+    animatedSeq = r.seq;
+    clearTimeout(stackAnim);
+    const from = r.before, to = r.coins;
+    const DELAY = 250, DURATION = 1300;
+    const t0 = performance.now();
+    let last = '';
+    draw(from);
+    const tick = () => {
+      const now = performance.now();
+      const t = Math.min(1, Math.max(0, (now - t0 - DELAY) / DURATION));
+      const e = 1 - Math.pow(1 - t, 3);                        // ease out
+      const vals = from.map((a, i) => Math.round(a + (to[i] - a) * e));
+      const key = vals.join();
+      if (key !== last) { last = key; draw(vals); }
+      stackAnim = t < 1 ? setTimeout(tick, 30) : null;
+    };
+    stackAnim = setTimeout(tick, 30);
+  } else if (!stackAnim) {
+    draw(r.coins);
+  }
+
+  const title = $('#win-title');
+  if (r.winners.length) {
+    const me = r.winners.includes(state.seat);
+    title.replaceChildren(
+      ...r.winners.map(i => icon(state.players[i].symbol, 'big')),
+      me ? (r.winners.length > 1 ? ' You tied for the win!' : ' You win!') : ' wins!'
+    );
+    title.classList.remove('hidden');
+    $('#continue').textContent = 'Play again';
+  } else {
+    title.classList.add('hidden');
+    $('#continue').textContent = 'Continue';
+  }
+}
+
+// ---- Input ----------------------------------------------------------------
+function canChooseNow() {
+  if (!state) return false;
+  if (state.phase === 'betting') return !state.myBet;
+  return state.phase === 'collecting' && state.current === state.seat;
+}
+function isBlocked(b) {
+  return state.phase === 'collecting' && b === state.blocked;
+}
+function pick(b) {
+  if (!canChooseNow() || isBlocked(b)) return;
+  sel = b;
+  render();
+}
+function cycle(dir) {  // step to the next bucket, skipping one you can't collect from
+  if (!canChooseNow()) return;
+  let b = sel;
+  do b = (b + dir + 3) % 3; while (isBlocked(b));
+  pick(b);
+}
+
+$('#prev').onclick = () => cycle(-1);
+$('#next').onclick = () => cycle(1);
+for (const b of $$('.bucket')) b.onclick = () => pick(Number(b.dataset.b));
+
+$('#amount').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+$('#action').onclick = () => {
+  if (!state) return;
+  if (inRevealAmounts()) {          // after the reveal: on to the leaderboard
+    revealed = state.results.seq;
+    render();
+    return;
+  }
+  if (state.phase === 'betting' && !state.myBet) {
+    const raw = $('#amount').value.trim();
+    const amount = Number(raw);
+    if (raw === '' || !Number.isInteger(amount) || amount < 0 || amount > state.coins) {
+      flash($('#put'));
+      $('#amount').focus();
+      return;
+    }
+    send({ type: 'bet', bucket: sel, amount });
+    flyCoins(amount, sel);
+  } else if (state.phase === 'collecting' && state.current === state.seat && !isBlocked(sel)) {
+    send({ type: 'collect', bucket: sel });
+  }
+};
+
+$('#continue').onclick = () => {
+  if (state && state.results) markSeen(state.results.seq);
+  render();
+};
+
+// Coins fly from the "Put" box into the chosen bucket.
+function flyCoins(amount, bucket) {
+  const fx = $('#fx');
+  const from = { x: 380 - 23, y: 421 - 23 };                    // the coin in the pink box
+  const to = { x: [183, 288, 390][bucket] - 23, y: 205 - 23 };  // the bucket's mouth
+  const count = Math.min(amount, 12);
+  for (let k = 0; k < count; k++) {
+    const img = document.createElement('img');
+    img.src = '/assets/point.png';
+    fx.appendChild(img);
+    const midX = (from.x + to.x) / 2 + (Math.random() - 0.5) * 40;
+    const anim = img.animate([
+      { transform: `translate(${from.x}px, ${from.y}px) scale(1)`, opacity: 1 },
+      { transform: `translate(${midX}px, ${to.y - 55}px) scale(.85)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${to.x}px, ${to.y}px) scale(.45)`, opacity: 1, offset: 0.92 },
+      { transform: `translate(${to.x}px, ${to.y + 12}px) scale(.35)`, opacity: 0 },
+    ], { duration: 650, delay: k * 90, easing: 'ease-in', fill: 'backwards' });
+    anim.onfinish = () => img.remove();
+  }
+  const b = $(`.bucket[data-b="${bucket}"] img`);
+  for (let k = 0; k < count; k++) {   // the bucket bounces as each coin lands
+    b.animate(
+      [{ transform: 'translateY(0)' }, { transform: 'translateY(5px) scaleY(.95)' }, { transform: 'translateY(0)' }],
+      { duration: 150, delay: 600 + k * 90, easing: 'ease-out' }
+    );
+  }
+}
+
+function flash(el) {
+  el.animate(
+    [{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }],
+    { duration: 250 }
+  );
+}
+
+// Home screen
+$('#create').onclick = () => { homeError = ''; send({ type: 'create', id: myId }); };
+$('#join').onclick = () => {
+  const code = $('#code').value.trim().toUpperCase();
+  if (code.length !== 4) { homeError = 'Room codes have 4 letters.'; flash($('.home-code')); return render(); }
+  homeError = '';
+  send({ type: 'join', id: myId, code });
+};
+$('#code').addEventListener('keydown', e => { if (e.key === 'Enter') $('#join').click(); });
+$('#code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+$('#add-bot').onclick = () => send({ type: 'addBot' });
+$('#leave').onclick = () => {
+  send({ type: 'leave' });
+  state = null;
+  setRoom(null);
+  render();
+};
+
+// A shared link like http://host:3000/?room=ABCD fills in the code.
+const linkCode = new URLSearchParams(location.search).get('room');
+if (linkCode) $('#code').value = linkCode.toUpperCase().slice(0, 4);
+
+render();
+connect();
