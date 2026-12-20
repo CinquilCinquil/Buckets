@@ -222,8 +222,10 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   border-bottom: 2px solid #111;
   text-align: center;
 }
+#put { left: 195px; width: 210px; }   /* narrow, centred, with the step buttons around it */
+#put .coin { width: 46px; height: 46px; margin-left: 4px; }
 .step {
-  width: 62px; height: 62px;
+  top: 492px; width: 66px; height: 86px;   /* centred on the pink box */
   border: 1.5px solid #222; border-radius: 10px;
   background: #fff;
   font: inherit; font-size: 26px; font-weight: 600; color: #111;
