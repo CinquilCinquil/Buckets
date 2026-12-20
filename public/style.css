@@ -94,6 +94,7 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 .tb-item img { width: 19px; height: 19px; }
 
 #you-put { left: 40px; right: 40px; top: 535px; text-align: center; font-size: 24px; }
+.inline-coin { width: 26px; height: 26px; vertical-align: -5px; margin: 0 2px; }
 
 /* Effects layer (flying coins) */
 #fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }

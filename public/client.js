@@ -176,9 +176,18 @@ function renderTopbar(coinsOf) {
   }));
 }
 
-function youPutText(bet) {
-  if (!bet) return '';
-  return `You put ${bet.amount} coin${bet.amount === 1 ? '' : 's'} in bucket ${bet.bucket + 1}`;
+function coinSprite() {
+  const img = document.createElement('img');
+  img.src = '/assets/point.png';
+  img.className = 'inline-coin';
+  img.alt = 'coins';
+  return img;
+}
+
+// "You put 3 (coin) in bucket 2"
+function youPutNodes(bet) {
+  if (!bet) return [];
+  return [`You put ${bet.amount} `, coinSprite(), ` in bucket ${bet.bucket + 1}`];
 }
 
 function renderLobby() {
@@ -213,7 +222,7 @@ function renderPlay() {
   for (const b of $$('.bucket')) b.classList.remove('shake');
   for (const a of $$('.amount')) { a.replaceChildren(); delete a.dataset.seq; }
   const youPut = $('#you-put');
-  youPut.textContent = youPutText(state.myBet);
+  youPut.replaceChildren(...youPutNodes(state.myBet));
   youPut.classList.toggle('hidden', state.phase !== 'collecting');
   const betting = state.phase === 'betting';
   const myTurn = state.phase === 'collecting' && state.current === state.seat;
@@ -255,7 +264,7 @@ function renderPlay() {
     if (placed) {
       const waiting = state.players.filter((_, i) => !state.betDone[i]);
       status.replaceChildren(
-        `You put ${state.myBet.amount} in bucket ${state.myBet.bucket + 1}. Waiting for `,
+        ...youPutNodes(state.myBet), '. Waiting for ',
         ...waiting.map(p => icon(p.symbol))
       );
     } else {
@@ -323,7 +332,7 @@ function renderReveal() {
   }
   $('#put').classList.add('hidden');
   $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
-  $('#you-put').textContent = youPutText(r.myBet);
+  $('#you-put').replaceChildren(...youPutNodes(r.myBet));
   $('#you-put').classList.remove('hidden');
   $('#action').textContent = showAmounts ? 'Continue' : 'Pick';
   $('#action').disabled = !showAmounts;
