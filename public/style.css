@@ -281,8 +281,11 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   border-top: 3px dashed #ffc000;
 }
 #win-label { left: 490px; font-size: 22px; color: #ffc000; }
-#win-title {
-  left: 100px; right: 20px; top: 110px;
+#win-title {   /* drawn on top of the coin stacks, in a white box so it stays readable */
+  left: 50%; top: 110px; transform: translateX(-50%);
+  z-index: 3; white-space: nowrap;
+  padding: 8px 20px;
+  background: #fff; border: 1.5px solid #222; border-radius: 12px;
   text-align: center; font-size: 34px; font-weight: 600;
   display: flex; gap: 10px; justify-content: center; align-items: center;
 }
