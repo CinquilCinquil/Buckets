@@ -184,10 +184,23 @@ function coinSprite() {
   return img;
 }
 
-// "You put 3 (coin) in bucket 2"
+// A small bucket with its number on it, used in text instead of "bucket 2".
+function miniBucket(b) {
+  const el = document.createElement('span');
+  el.className = 'mini-bucket';
+  const img = document.createElement('img');
+  img.src = '/assets/bucket.png';
+  img.alt = `bucket ${b + 1}`;
+  const n = document.createElement('span');
+  n.textContent = b + 1;
+  el.append(img, n);
+  return el;
+}
+
+// "You put 3 (coin) in (bucket 2)"
 function youPutNodes(bet) {
   if (!bet) return [];
-  return [`You put ${bet.amount} `, coinSprite(), ` in bucket ${bet.bucket + 1}`];
+  return [`You put ${bet.amount} `, coinSprite(), ' in ', miniBucket(bet.bucket)];
 }
 
 function renderLobby() {
@@ -275,9 +288,9 @@ function renderPlay() {
     action.textContent = 'Pick';
     action.disabled = !myTurn;
     if (myTurn) {
-      status.replaceChildren(state.blocked != null
-        ? `Your turn — tap any bucket but ${state.blocked + 1} to pick`
-        : 'Your turn — tap a bucket to pick');
+      status.replaceChildren(...(state.blocked != null
+        ? ['Your turn — tap any bucket but', miniBucket(state.blocked), 'to pick']
+        : ['Your turn — tap a bucket to pick']));
     } else if (state.picks[state.seat] != null) {
       status.replaceChildren('Waiting for ', icon(state.players[state.current].symbol), ' to pick…');
     } else {
@@ -496,7 +509,7 @@ $('#continue').onclick = () => {
 function flyCoins(amount, bucket) {
   const fx = $('#fx');
   const from = { x: 380 - 23, y: 551 - 23 };                    // the coin in the pink box
-  const to = { x: [183, 288, 390][bucket] - 23, y: 205 - 23 };  // the bucket's mouth
+  const to = { x: [150, 300, 450][bucket] - 23, y: 98 - 23 };   // the bucket's mouth
   const count = Math.min(amount, 12);
   for (let k = 0; k < count; k++) {
     const img = document.createElement('img');
@@ -511,7 +524,7 @@ function flyCoins(amount, bucket) {
     ], { duration: 650, delay: k * 90, easing: 'ease-in', fill: 'backwards' });
     anim.onfinish = () => img.remove();
   }
-  const b = $(`.bucket[data-b="${bucket}"] img`);
+  const b = $(`.bucket[data-b="${bucket}"] .art`);
   for (let k = 0; k < count; k++) {   // the bucket bounces as each coin lands
     b.animate(
       [{ transform: 'translateY(0)' }, { transform: 'translateY(5px) scaleY(.95)' }, { transform: 'translateY(0)' }],

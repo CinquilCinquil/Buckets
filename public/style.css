@@ -101,9 +101,9 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 #fx img { position: absolute; width: 46px; height: 46px; left: 0; top: 0; }
 
 /* Buckets shaking when everyone has picked */
-.bucket.shake img { animation: shake .45s ease-in-out infinite; transform-origin: 50% 90%; }
-.bucket.shake[data-b="1"] img { animation-delay: -.15s; }
-.bucket.shake[data-b="2"] img { animation-delay: -.3s; }
+.bucket.shake .art { animation: shake .45s ease-in-out infinite; transform-origin: 50% 90%; }
+.bucket.shake[data-b="1"] .art { animation-delay: -.15s; }
+.bucket.shake[data-b="2"] .art { animation-delay: -.3s; }
 @keyframes shake {
   0%, 100% { transform: rotate(0); }
   20% { transform: rotate(-9deg) translateY(-2px); }
@@ -114,7 +114,7 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 /* Coins in each chosen bucket, shown after the shake */
 .amount {
-  top: 322px; width: 116px; height: 40px;
+  top: 240px; width: 140px; height: 40px;
   display: flex; align-items: center; justify-content: center; gap: 4px;
   font-size: 26px;
 }
@@ -138,14 +138,8 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 .lobby-players .icon.empty { opacity: .15; }
 
 /* Bucket row */
-.label {
-  top: 80px; width: 80px; height: 75px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 30px;
-}
-
 .bucket {
-  top: 170px; width: 116px; height: 108px;
+  top: 60px; width: 140px; height: 140px;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
 }
@@ -168,17 +162,40 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   0%, 100% { transform: scale(.94); }
   50%      { transform: scale(1.06); }
 }
-.bucket img { width: 80px; height: 85px; }
+.bucket .art { position: relative; width: 112px; height: 119px; }   /* 7x the 16x17 sprite */
+.bucket .art img { width: 100%; height: 100%; display: block; }
+.num {   /* the bucket's number, on a rounded label in the middle of the bucket */
+  position: absolute; left: 50%; top: 60%;
+  transform: translate(-50%, -50%);
+  min-width: 40px; height: 36px; padding: 0 6px;
+  background: #fff; border: 1.5px solid #222; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; line-height: 1;
+}
+
+/* Small numbered bucket used in text instead of "bucket 2" */
+.mini-bucket {
+  position: relative; display: inline-block;
+  width: 36px; height: 38px; vertical-align: -10px; margin: 0 2px;
+}
+.mini-bucket img { width: 100%; height: 100%; display: block; }
+.mini-bucket span {
+  position: absolute; left: 50%; top: 60%;
+  transform: translate(-50%, -50%);
+  min-width: 17px; height: 16px; padding: 0 2px;
+  background: #fff; border: 1px solid #222; border-radius: 4px;
+  font-size: 12px; line-height: 14px; text-align: center; font-weight: 600;
+}
 .bucket.blocked { opacity: .3; cursor: default; }
 
 .last-picked { font-size: 18px; font-weight: 600; color: #e08a00; white-space: nowrap; }
 .picks {
-  top: 284px; width: 116px; height: 32px;
+  top: 206px; width: 140px; height: 32px;
   display: flex; gap: 8px; justify-content: center; align-items: center;
 }
 
 #status {
-  left: 40px; right: 40px; top: 330px; height: 36px;
+  left: 20px; right: 20px; top: 300px; height: 44px;
   text-align: center; font-size: 24px;
   display: flex; gap: 8px; justify-content: center; align-items: center;
 }
