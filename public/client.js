@@ -192,12 +192,39 @@ function coinSprite() {
   return img;
 }
 
+// Bucket types: 0 normal, 1 silver, 2 golden.
+const BUCKET_SPRITES = ['/assets/bucket.png', '/assets/silver_bucket.png', '/assets/golden_bucket.png'];
+const tiersNow = () => (state && state.tiers) || [0, 0, 0];
+
+// Show each big bucket as its type, with its bonus ("+3") when it has one.
+// Buckets listed in `pop` bounce as they change (an upgrade).
+function setBucketTiers(tiers, pop = []) {
+  const bonus = (state && state.tierBonus) || [0, 3, 5];
+  for (const b of $$('.bucket')) {
+    const k = Number(b.dataset.b);
+    const img = b.querySelector('img');
+    const src = BUCKET_SPRITES[tiers[k] || 0];
+    if (img.getAttribute('src') !== src) {
+      img.setAttribute('src', src);
+      if (pop.includes(k)) {
+        b.querySelector('.art').animate(
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(.95)' }, { transform: 'scale(1)' }],
+          { duration: 600, easing: 'ease-out' }
+        );
+      }
+    }
+    const tag = b.querySelector('.bonus');
+    tag.textContent = bonus[tiers[k] || 0] ? `+${bonus[tiers[k]]}` : '';
+    tag.classList.toggle('hidden', !bonus[tiers[k] || 0]);
+  }
+}
+
 // A small bucket with its number on it, used in text instead of "bucket 2".
-function miniBucket(b) {
+function miniBucket(b, tiers = tiersNow()) {
   const el = document.createElement('span');
   el.className = 'mini-bucket';
   const img = document.createElement('img');
-  img.src = '/assets/bucket.png';
+  img.src = BUCKET_SPRITES[tiers[b] || 0];
   img.alt = `bucket ${b + 1}`;
   const n = document.createElement('span');
   n.textContent = b + 1;
@@ -206,9 +233,9 @@ function miniBucket(b) {
 }
 
 // "You put 3 (coin) in (bucket 2)"
-function youPutNodes(bet) {
+function youPutNodes(bet, tiers) {
   if (!bet) return [];
-  return [`You put ${bet.amount} `, coinSprite(), ' in ', miniBucket(bet.bucket)];
+  return [`You put ${bet.amount} `, coinSprite(), ' in ', miniBucket(bet.bucket, tiers)];
 }
 
 function renderLobby() {
@@ -239,6 +266,7 @@ function renderLobby() {
 
 function renderPlay() {
   show('screen-play');
+  setBucketTiers(tiersNow());
   renderTopbar(i => (i === state.seat ? state.coins : state.players[i].coins));
   for (const b of $$('.bucket')) b.classList.remove('shake');
   for (const a of $$('.amount')) { a.replaceChildren(); delete a.dataset.seq; }
@@ -336,6 +364,8 @@ function renderReveal() {
   renderTopbar(i => (i === state.seat ? r.before[i] - r.spent[i] : r.before[i]));
   if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, amounts: false };
   const showAmounts = revealStage.amounts;
+  const roundTiers = r.tiers || [0, 0, 0];
+  setBucketTiers(showAmounts ? tiersNow() : roundTiers, showAmounts ? (r.upgraded || []) : []);
   for (const b of $$('.bucket')) {
     b.classList.remove('sel', 'blocked');
     b.classList.toggle('shake', !showAmounts);
@@ -361,7 +391,7 @@ function renderReveal() {
   $('#put').classList.add('hidden');
   for (const b of $$('.step')) b.classList.add('hidden');
   $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
-  $('#you-put').replaceChildren(...youPutNodes(r.myBet));
+  $('#you-put').replaceChildren(...youPutNodes(r.myBet, roundTiers));
   $('#you-put').classList.remove('hidden');
   $('#action').textContent = showAmounts ? 'Continue' : 'Pick';
   $('#action').disabled = !showAmounts;

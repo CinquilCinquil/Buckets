@@ -173,6 +173,14 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   font-size: 21px; line-height: 1;
 }
 
+/* Bonus coins a silver / golden bucket gets each round */
+.bonus {
+  position: absolute; right: -14px; top: -6px;
+  padding: 1px 7px;
+  background: #fff; border: 1.5px solid #222; border-radius: 12px;
+  font-size: 18px; font-weight: 700; color: #e08a00;
+}
+
 /* Small numbered bucket used in text instead of "bucket 2" */
 .mini-bucket {
   position: relative; display: inline-block;

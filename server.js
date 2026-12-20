@@ -11,6 +11,15 @@ const { WebSocketServer } = require('ws');
 const PORT = Number(process.env.PORT) || 3000;
 const START_COINS = 1;    // coins each player starts with
 const WIN_COINS = 32;     // first to reach this wins
+
+// Bucket upgrades. Every coin a player puts in a bucket counts toward its lifetime
+// total (doubling and bonus coins don't). Past SILVER_AT it becomes silver, past
+// GOLD_AT golden. Upgraded buckets get bonus coins added every round, which stay in
+// the bucket like any other coins until someone picks it.
+const TIERS = ['normal', 'silver', 'golden'];
+const SILVER_AT = 10;     // more than 10 coins put in -> silver
+const GOLD_AT = 30;       // more than 30 in total (10 + 20 more) -> golden
+const TIER_BONUS = [0, 3, 5];   // coins added each round: normal, silver, golden
 const BUCKETS = 3;
 const SYMBOLS = ['square', 'triangle', 'circle'];
 
@@ -75,6 +84,8 @@ class Room {
     this.idleTimer = null;
     this.hostId = null;                // the room's creator: can add / remove bots
     this.streak = [0, 0, 0];           // rounds in a row nobody collected each bucket (public)
+    this.deposited = [0, 0, 0];        // coins players have put in each bucket, ever (secret)
+    this.tiers = [0, 0, 0];            // 0 normal, 1 silver, 2 golden (public)
     this.botTimers = new Set();
   }
 
@@ -198,7 +209,8 @@ class Room {
     for (let k = 0; k < BUCKETS; k++) {
       if (k === this.lastPicks[i]) continue;
       const own = this.bets[i].bucket === k ? this.bets[i].amount : 0;
-      const carry = this.streak[k] * guessOthers * 1.5;   // left-over coins from earlier rounds
+      const bonus = TIER_BONUS[this.tiers[k]] * (1 + this.streak[k]);   // public bonus coins
+      const carry = this.streak[k] * guessOthers * 1.5 + bonus;          // plus left-overs
       const sharing = 1 + this.picks.filter(p => p === k).length;
       const score = ((own + guessOthers + carry) * 2) / sharing * (0.75 + Math.random() * 0.5);
       if (score > bestScore) { bestScore = score; best = k; }
@@ -212,6 +224,8 @@ class Room {
     this.buckets = [0, 0, 0];
     this.lastPicks = [null, null, null];
     this.streak = [0, 0, 0];
+    this.deposited = [0, 0, 0];
+    this.tiers = [0, 0, 0];
     this.newRound();
   }
 
@@ -234,7 +248,13 @@ class Room {
 
   resolveRound() {
     // This round's bets join whatever was left in the buckets, then every bucket doubles.
-    this.bets.forEach(b => { this.buckets[b.bucket] += b.amount; });
+    const tiers = this.tiers.slice();   // the buckets as they were this round
+    this.bets.forEach(b => {
+      this.buckets[b.bucket] += b.amount;
+      this.deposited[b.bucket] += b.amount;
+    });
+    // silver and golden buckets come with bonus coins every round
+    for (let k = 0; k < BUCKETS; k++) this.buckets[k] += TIER_BONUS[tiers[k]];
     // What was in each chosen bucket before doubling (shown to everyone after the shake).
     // Buckets nobody chose stay secret.
     const amounts = this.buckets.map((n, k) => (this.picks.includes(k) ? n : null));
@@ -249,6 +269,12 @@ class Room {
       this.buckets[k] = 0;
     }
     this.lastPicks = this.picks.slice();
+    // upgrades take effect from the next round
+    for (let k = 0; k < BUCKETS; k++) {
+      const d = this.deposited[k];
+      this.tiers[k] = d > GOLD_AT ? 2 : d > SILVER_AT ? 1 : 0;
+    }
+    const upgraded = [0, 1, 2].filter(k => this.tiers[k] > tiers[k]);
     for (let k = 0; k < BUCKETS; k++) this.streak[k] = this.picks.includes(k) ? 0 : this.streak[k] + 1;
     this.seats.forEach((s, i) => { s.coins += gains[i]; });
 
@@ -263,6 +289,8 @@ class Room {
       coins,
       gains,
       amounts,
+      tiers,                       // bucket types during the round that just ended
+      upgraded,                    // buckets that went up a level at the end of it
       spent: this.bets.map(b => b.amount),   // trimmed to your own bet in stateFor
       bets: this.bets.slice(),               // only your own is sent, as myBet
       picks: this.picks.slice(),
@@ -322,6 +350,8 @@ class Room {
       order: this.order,
       current: this.phase === 'collecting' ? this.order[this.turn] : null,
       picks: this.picks,
+      tiers: this.tiers,
+      tierBonus: TIER_BONUS,
       results: r && {
         ...r,
         bets: undefined,

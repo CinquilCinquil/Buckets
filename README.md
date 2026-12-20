@@ -17,6 +17,7 @@ Open `http://localhost:3000`, or the network address the server prints, on up to
 - **Place:** choose a bucket and how many of your coins to put in it. Bets are secret.
 - **Pick:** players pick a bucket to take coins from, in order of who had the most coins at the start of the round (ties are random). You can't pick the same bucket two rounds in a row.
 - Every bucket doubles, and each chosen bucket is split evenly between the players who chose it (leftover coins are removed). Coins in a bucket nobody chose stay there for later rounds.
+- **Bucket upgrades:** once players have put more than 10 coins into a bucket over the whole game, it becomes **silver** and gets 3 bonus coins every round. Past 30 coins put in, it becomes **golden** and gets 5 bonus coins every round. Bonus coins stay in the bucket until someone picks it. Doubled and bonus coins don't count toward upgrades.
 - The first player to reach 32 coins wins.
 
 ## Files
