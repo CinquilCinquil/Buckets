@@ -112,6 +112,7 @@ function onState(s) {
   homeError = '';
   // first state in a room: don't replay results from before we arrived
   if (seen.room !== s.room) markSeen(s.results ? s.results.seq : 0);
+  if (upgradeShown < 0) upgradeShown = seen.seq;
   const key = s.room + ':' + s.phase + ':' + (s.results ? s.results.seq : 0);
   if (key !== lastPhaseKey) {      // new phase: reset bucket selection / input
     lastPhaseKey = key;
@@ -164,6 +165,7 @@ function render() {
 
   const r = state.results;
   if (r && r.seq > seen.seq) return r.seq > revealed ? renderReveal() : renderResults();
+  if (r && r.seq > upgradeShown && (r.upgraded || []).length && !r.winners.length) return renderUpgrade();
   if (state.phase === 'lobby') return renderLobby();
   renderPlay();
 }
@@ -365,7 +367,7 @@ function renderReveal() {
   if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, amounts: false };
   const showAmounts = revealStage.amounts;
   const roundTiers = r.tiers || [0, 0, 0];
-  setBucketTiers(showAmounts ? tiersNow() : roundTiers, showAmounts ? (r.upgraded || []) : []);
+  setBucketTiers(roundTiers);   // upgrades are shown on their own screen after the leaderboard
   for (const b of $$('.bucket')) {
     b.classList.remove('sel', 'blocked');
     b.classList.toggle('shake', !showAmounts);
@@ -409,10 +411,68 @@ function renderReveal() {
 let animatedSeq = 0;
 let stackAnim = null;
 
+// ---- Upgrade screen: the bucket shakes, then turns into its new type ------
+const TIER_NAMES = ['normal', 'silver', 'golden'];
+let upgradeShown = -1;                    // results seq whose upgrade screen was dismissed
+let upgradeAnim = { seq: 0, done: false };
+let upgradeTimer = null;
+const UPGRADE_SHAKE_MS = 1800;
+
+function renderUpgrade() {
+  const r = state.results;
+  show('screen-upgrade');
+  if (upgradeAnim.seq !== r.seq) {
+    upgradeAnim = { seq: r.seq, done: false };
+    clearTimeout(upgradeTimer);
+    const big = r.upgraded.length === 1;
+    $('#up-row').replaceChildren(...r.upgraded.map(k => {
+      const art = document.createElement('div');
+      art.className = 'up-art shake' + (big ? ' big' : '');
+      art.dataset.b = k;
+      const img = document.createElement('img');
+      img.src = BUCKET_SPRITES[r.tiers[k]];          // what it was this round
+      const n = document.createElement('span');
+      n.className = 'num';
+      n.textContent = k + 1;
+      art.append(img, n);
+      return art;
+    }));
+    $('#up-text').replaceChildren();
+    upgradeTimer = setTimeout(() => {
+      upgradeTimer = null;
+      const bonus = state.tierBonus || [0, 3, 5];
+      for (const art of $$('#up-row .up-art')) {
+        const k = Number(art.dataset.b);
+        art.classList.remove('shake');
+        art.querySelector('img').src = BUCKET_SPRITES[r.newTiers[k]];   // what it is now
+        art.animate([
+          { transform: 'scale(1)', filter: 'brightness(1)' },
+          { transform: 'scale(1.3)', filter: 'brightness(2.2)', offset: .35 },
+          { transform: 'scale(.95)', filter: 'brightness(1)', offset: .75 },
+          { transform: 'scale(1)' },
+        ], { duration: 700, easing: 'ease-out' });
+      }
+      $('#up-text').replaceChildren(...r.upgraded.map(k => {
+        const line = document.createElement('div');
+        const t = r.newTiers[k];
+        line.append(miniBucket(k, r.newTiers), `is now ${TIER_NAMES[t]}! +${bonus[t]}`, coinSprite(), 'every round');
+        return line;
+      }));
+      upgradeAnim.done = true;
+      render();
+    }, UPGRADE_SHAKE_MS);
+  }
+  $('#up-continue').disabled = !upgradeAnim.done;
+}
+
 // Forget which rounds were revealed / animated. Round numbers restart in every room,
 // so without this a second room in the same tab would skip its reveals.
 function resetRoundUI() {
   revealed = 0;
+  upgradeShown = -1;
+  upgradeAnim = { seq: 0, done: false };
+  clearTimeout(upgradeTimer);
+  upgradeTimer = null;
   animatedSeq = 0;
   revealStage = { seq: 0, amounts: false };
   clearTimeout(revealTimer);
@@ -543,6 +603,11 @@ $('#action').onclick = () => {
   } else if (state.phase === 'collecting' && state.current === state.seat && !isBlocked(sel)) {
     send({ type: 'collect', bucket: sel });
   }
+};
+
+$('#up-continue').onclick = () => {
+  if (state && state.results) upgradeShown = state.results.seq;
+  render();
 };
 
 $('#continue').onclick = () => {

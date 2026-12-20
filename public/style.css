@@ -265,4 +265,21 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 .gain { position: absolute; top: 592px; width: 160px; text-align: center; font-size: 16px; color: #888; }
 
 /* Leaderboard Continue sits a little lower, clear of the "you put / got" line */
-#continue { top: 645px; }
+#continue, #up-continue { top: 645px; }
+
+/* Bucket upgrade screen */
+#up-title { left: 0; right: 0; top: 110px; text-align: center; font-size: 40px; font-weight: 600; }
+#up-row {
+  left: 0; right: 0; top: 190px; height: 220px;
+  display: flex; gap: 36px; justify-content: center; align-items: center;
+}
+.up-art { position: relative; width: 120px; height: 127px; }
+.up-art.big { width: 176px; height: 187px; }   /* 11x the sprite when only one bucket upgraded */
+.up-art img { width: 100%; height: 100%; display: block; }
+.up-art.shake { animation: shake .4s ease-in-out infinite; transform-origin: 50% 90%; }
+#up-text {
+  left: 20px; right: 20px; top: 450px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: 26px; text-align: center;
+}
+#up-text > div { display: flex; align-items: center; gap: 6px; }

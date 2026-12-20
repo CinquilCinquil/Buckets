@@ -291,6 +291,7 @@ class Room {
       amounts,
       tiers,                       // bucket types during the round that just ended
       upgraded,                    // buckets that went up a level at the end of it
+      newTiers: this.tiers.slice(), // bucket types from the next round on
       spent: this.bets.map(b => b.amount),   // trimmed to your own bet in stateFor
       bets: this.bets.slice(),               // only your own is sent, as myBet
       picks: this.picks.slice(),
