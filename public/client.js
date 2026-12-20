@@ -101,6 +101,7 @@ function onError(msg) {
 
 // ---- Local UI state -------------------------------------------------------
 let sel = 0;                       // selected bucket
+let betAmount = 1;                 // coins to put in, changed with the -1/+1/-5/+5 buttons
 let seen = JSON.parse(sessionStorage.getItem('buckets-seen') || 'null') || { room: null, seq: 0 };
 let lastPhaseKey = '';
 
@@ -116,7 +117,7 @@ function onState(s) {
     lastPhaseKey = key;
     sel = 0;
     if (s.phase === 'collecting' && s.blocked === 0) sel = 1;
-    if (s.phase === 'betting') $('#amount').value = '';
+    if (s.phase === 'betting') betAmount = Math.min(1, s.coins);
   }
   render();
 }
@@ -277,8 +278,14 @@ function renderPlay() {
 
   if (betting) {
     put.classList.toggle('hidden', placed);
+    betAmount = Math.max(0, Math.min(betAmount, state.coins));
+    $('#amount').textContent = betAmount;
     $('#have').textContent = state.coins;
-    $('#amount').max = state.coins;
+    for (const b of $$('.step')) {
+      const d = Number(b.dataset.step);
+      b.classList.toggle('hidden', placed);
+      b.disabled = d < 0 ? betAmount <= 0 : betAmount >= state.coins;
+    }
     action.textContent = 'Place';
     action.disabled = placed;
     if (placed) {
@@ -292,6 +299,7 @@ function renderPlay() {
     }
   } else {
     put.classList.add('hidden');
+    for (const b of $$('.step')) b.classList.add('hidden');
     action.textContent = 'Pick';
     action.disabled = !myTurn;
     if (myTurn) {
@@ -351,6 +359,7 @@ function renderReveal() {
     p.replaceChildren(...state.players.filter((_, i) => r.picks[i] === b).map(pl => icon(pl.symbol)));
   }
   $('#put').classList.add('hidden');
+  for (const b of $$('.step')) b.classList.add('hidden');
   $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
   $('#you-put').replaceChildren(...youPutNodes(r.myBet));
   $('#you-put').classList.remove('hidden');
@@ -483,7 +492,11 @@ function pick(b) {
 }
 for (const b of $$('.bucket')) b.onclick = () => pick(Number(b.dataset.b));
 
-$('#amount').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+for (const b of $$('.step')) b.onclick = () => {
+  if (!state || state.phase !== 'betting' || state.myBet) return;
+  betAmount = Math.max(0, Math.min(state.coins, betAmount + Number(b.dataset.step)));
+  render();
+};
 
 $('#action').onclick = () => {
   if (!state) return;
@@ -493,13 +506,8 @@ $('#action').onclick = () => {
     return;
   }
   if (state.phase === 'betting' && !state.myBet) {
-    const raw = $('#amount').value.trim();
-    const amount = Number(raw);
-    if (raw === '' || !Number.isInteger(amount) || amount < 0 || amount > state.coins) {
-      flash($('#put'));
-      $('#amount').focus();
-      return;
-    }
+    const amount = betAmount;
+    if (amount < 0 || amount > state.coins) { flash($('#put')); return; }
     send({ type: 'bet', bucket: sel, amount });
     flyCoins(amount, sel);
   } else if (state.phase === 'collecting' && state.current === state.seat && !isBlocked(sel)) {
@@ -515,7 +523,14 @@ $('#continue').onclick = () => {
 // Coins fly from the "Put" box into the chosen bucket.
 function flyCoins(amount, bucket) {
   const fx = $('#fx');
-  const from = { x: 380 - 23, y: 551 - 23 };                    // the coin in the pink box
+  // start at the coin in the pink box (measured, since the box's text width varies)
+  const coinBox = $('#put .coin').getBoundingClientRect();
+  const stageBox = $('#stage').getBoundingClientRect();
+  const k = 600 / stageBox.width;   // screen pixels -> stage pixels
+  const from = {
+    x: (coinBox.left + coinBox.width / 2 - stageBox.left) * k - 23,
+    y: (coinBox.top + coinBox.height / 2 - stageBox.top) * k - 23 - extraHeight / 2,
+  };
   const to = { x: [150, 300, 450][bucket] - 23, y: 198 - 23 };   // the bucket's mouth
   from.y += extraHeight / 2;   // screens are shifted down on tall phones
   to.y += extraHeight / 2;
