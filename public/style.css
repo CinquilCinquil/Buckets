@@ -24,7 +24,7 @@ html, body {
 }
 
 .screen, .screen > * { position: absolute; }
-.screen { inset: 0; }
+.screen { left: 0; right: 0; top: var(--shift, 0px); height: 800px; }
 .hidden { display: none !important; }
 
 img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
@@ -114,7 +114,7 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 /* Coins in each chosen bucket, shown after the shake */
 .amount {
-  top: 240px; width: 140px; height: 40px;
+  top: 340px; width: 140px; height: 40px;
   display: flex; align-items: center; justify-content: center; gap: 4px;
   font-size: 26px;
 }
@@ -139,7 +139,7 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 /* Bucket row */
 .bucket {
-  top: 60px; width: 140px; height: 140px;
+  top: 160px; width: 140px; height: 140px;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
 }
@@ -190,12 +190,12 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 .last-picked { font-size: 18px; font-weight: 600; color: #e08a00; white-space: nowrap; }
 .picks {
-  top: 206px; width: 140px; height: 32px;
+  top: 306px; width: 140px; height: 32px;
   display: flex; gap: 8px; justify-content: center; align-items: center;
 }
 
 #status {
-  left: 20px; right: 20px; top: 300px; height: 44px;
+  left: 20px; right: 20px; top: 400px; height: 44px;
   text-align: center; font-size: 24px;
   display: flex; gap: 8px; justify-content: center; align-items: center;
 }

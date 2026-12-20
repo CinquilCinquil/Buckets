@@ -5,9 +5,16 @@ const $$ = s => [...document.querySelectorAll(s)];
 const NAMES = { square: 'Square', triangle: 'Triangle', circle: 'Circle' };
 
 // ---- Fit the 600x800 stage to the screen ----------------------------------
+// On tall phones the stage grows taller than 800 so it fills the screen, and each
+// screen's content is centred in it (the coin bar and badge stay at the top).
+let extraHeight = 0;
 function fit() {
   const s = Math.min(innerWidth / 600, innerHeight / 800);
-  $('#stage').style.transform = `translateX(-50%) scale(${s})`;
+  const stage = $('#stage');
+  extraHeight = Math.max(0, innerHeight / s - 800);
+  stage.style.height = 800 + extraHeight + 'px';
+  stage.style.setProperty('--shift', extraHeight / 2 + 'px');
+  stage.style.transform = `translateX(-50%) scale(${s})`;
 }
 addEventListener('resize', fit);
 fit();
@@ -509,7 +516,9 @@ $('#continue').onclick = () => {
 function flyCoins(amount, bucket) {
   const fx = $('#fx');
   const from = { x: 380 - 23, y: 551 - 23 };                    // the coin in the pink box
-  const to = { x: [150, 300, 450][bucket] - 23, y: 98 - 23 };   // the bucket's mouth
+  const to = { x: [150, 300, 450][bucket] - 23, y: 198 - 23 };   // the bucket's mouth
+  from.y += extraHeight / 2;   // screens are shifted down on tall phones
+  to.y += extraHeight / 2;
   const count = Math.min(amount, 12);
   for (let k = 0; k < count; k++) {
     const img = document.createElement('img');
