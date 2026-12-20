@@ -113,6 +113,7 @@ function onState(s) {
   // first state in a room: don't replay results from before we arrived
   if (seen.room !== s.room) markSeen(s.results ? s.results.seq : 0);
   if (upgradeShown < 0) upgradeShown = seen.seq;
+  if (dragonShown < 0) dragonShown = seen.seq;
   const key = s.room + ':' + s.phase + ':' + (s.results ? s.results.seq : 0);
   if (key !== lastPhaseKey) {      // new phase: reset bucket selection / input
     lastPhaseKey = key;
@@ -166,6 +167,7 @@ function render() {
   const r = state.results;
   if (r && r.seq > seen.seq) return r.seq > revealed ? renderReveal() : renderResults();
   if (r && r.seq > upgradeShown && (r.upgraded || []).length && !r.winners.length) return renderUpgrade();
+  if (r && r.seq > dragonShown && r.dragonSpawned && !r.winners.length) return renderDragon();
   if (state.phase === 'lobby') return renderLobby();
   renderPlay();
 }
@@ -266,8 +268,14 @@ function renderLobby() {
     : 'Share the code with a friend';
 }
 
+// Put the dragon on bucket `k` (null: no dragon).
+function setDragon(k) {
+  for (const b of $$('.bucket')) b.querySelector('.dragon').classList.toggle('hidden', Number(b.dataset.b) !== k);
+}
+
 function renderPlay() {
   show('screen-play');
+  setDragon(state.dragon ?? null);
   setBucketTiers(tiersNow());
   renderTopbar(i => (i === state.seat ? state.coins : state.players[i].coins));
   for (const b of $$('.bucket')) b.classList.remove('shake');
@@ -368,6 +376,7 @@ function renderReveal() {
   const showAmounts = revealStage.amounts;
   const roundTiers = r.tiers || [0, 0, 0];
   setBucketTiers(roundTiers);   // upgrades are shown on their own screen after the leaderboard
+  setDragon(r.dragon ?? null);
   for (const b of $$('.bucket')) {
     b.classList.remove('sel', 'blocked');
     b.classList.toggle('shake', !showAmounts);
@@ -383,6 +392,15 @@ function renderReveal() {
     x2.className = 'x2';
     x2.textContent = '×2';
     a.replaceChildren(String(n), coin, x2);
+    const eaten = Number(a.dataset.b) === r.dragon;   // the dragon took this bucket
+    a.classList.toggle('eaten', eaten);
+    if (eaten) {
+      $(`.bucket[data-b="${r.dragon}"] .dragon`).animate([
+        { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(18px) scale(1.2)' },
+        { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(18px) scale(1.2)' },
+        { transform: 'translateY(0) scale(1)' },
+      ], { duration: 900, delay: 300, easing: 'ease-in-out' });
+    }
     a.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .7 }, { transform: 'scale(1)' }],
       { duration: 350, delay: Number(a.dataset.b) * 120, easing: 'ease-out', fill: 'backwards' });
   }
@@ -410,6 +428,28 @@ function renderReveal() {
 
 let animatedSeq = 0;
 let stackAnim = null;
+
+// ---- Dragon intro: shown once, after the round in which someone reached 20 ---
+let dragonShown = -1;        // results seq whose dragon intro was dismissed
+let dragonIntroSeq = 0;      // results seq whose intro animation has started
+let dragonTimer = null;
+
+function renderDragon() {
+  const r = state.results;
+  show('screen-dragon');
+  if (dragonIntroSeq !== r.seq) {
+    dragonIntroSeq = r.seq;
+    $('#dragon-continue').disabled = true;
+    $('#dragon-big').animate([                       // swoops down and lands
+      { transform: 'translate(260px, -260px) scale(.2) rotate(25deg)', opacity: 0 },
+      { transform: 'translate(-30px, 20px) scale(1.1) rotate(-8deg)', opacity: 1, offset: .7 },
+      { transform: 'translate(0, 0) scale(1) rotate(0)' },
+    ], { duration: 1100, easing: 'ease-out' });
+    $('#dragon-text').animate([{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], { duration: 1600 });
+    clearTimeout(dragonTimer);
+    dragonTimer = setTimeout(() => { $('#dragon-continue').disabled = false; }, 1300);
+  }
+}
 
 // ---- Upgrade screen: the bucket shakes, then turns into its new type ------
 const TIER_NAMES = ['normal', 'silver', 'golden'];
@@ -470,6 +510,9 @@ function renderUpgrade() {
 function resetRoundUI() {
   revealed = 0;
   upgradeShown = -1;
+  dragonShown = -1;
+  dragonIntroSeq = 0;
+  clearTimeout(dragonTimer);
   upgradeAnim = { seq: 0, done: false };
   clearTimeout(upgradeTimer);
   upgradeTimer = null;
@@ -603,6 +646,11 @@ $('#action').onclick = () => {
   } else if (state.phase === 'collecting' && state.current === state.seat && !isBlocked(sel)) {
     send({ type: 'collect', bucket: sel });
   }
+};
+
+$('#dragon-continue').onclick = () => {
+  if (state && state.results) dragonShown = state.results.seq;
+  render();
 };
 
 $('#up-continue').onclick = () => {

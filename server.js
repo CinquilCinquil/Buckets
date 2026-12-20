@@ -20,6 +20,11 @@ const TIERS = ['normal', 'silver', 'golden'];
 const SILVER_AT = 10;     // more than 10 coins put in -> silver
 const GOLD_AT = 30;       // more than 30 in total (10 + 20 more) -> golden
 const TIER_BONUS = [0, 3, 5];   // coins added each round: normal, silver, golden
+
+// The dragon: once any player reaches DRAGON_AT coins it appears for the rest of the
+// game. Each round it sits on a random bucket (everyone can see which) and at the end
+// of the round takes every coin in that bucket, so whoever picks it gets nothing.
+const DRAGON_AT = 20;
 const BUCKETS = 3;
 const SYMBOLS = ['square', 'triangle', 'circle'];
 
@@ -86,6 +91,8 @@ class Room {
     this.streak = [0, 0, 0];           // rounds in a row nobody collected each bucket (public)
     this.deposited = [0, 0, 0];        // coins players have put in each bucket, ever (secret)
     this.tiers = [0, 0, 0];            // 0 normal, 1 silver, 2 golden (public)
+    this.dragonOn = false;             // has the dragon appeared this game?
+    this.dragon = null;                // bucket the dragon sits on this round (public)
     this.botTimers = new Set();
   }
 
@@ -199,7 +206,8 @@ class Room {
   botBet(i) {
     const coins = this.seats[i].coins;
     const amount = coins === 0 ? 0 : Math.max(1, Math.round(coins * (0.3 + Math.random() * 0.5)));
-    return { bucket: Math.floor(Math.random() * BUCKETS), amount };
+    const choices = [0, 1, 2].filter(k => k !== this.dragon);   // never feed the dragon
+    return { bucket: choices[Math.floor(Math.random() * choices.length)], amount };
   }
 
   botCollect(i) {
@@ -208,6 +216,7 @@ class Room {
     let best = null, bestScore = -Infinity;
     for (let k = 0; k < BUCKETS; k++) {
       if (k === this.lastPicks[i]) continue;
+      if (k === this.dragon) { if (best == null) best = k; continue; }   // only if nothing else
       const own = this.bets[i].bucket === k ? this.bets[i].amount : 0;
       const bonus = TIER_BONUS[this.tiers[k]] * (1 + this.streak[k]);   // public bonus coins
       const carry = this.streak[k] * guessOthers * 1.5 + bonus;          // plus left-overs
@@ -226,6 +235,7 @@ class Room {
     this.streak = [0, 0, 0];
     this.deposited = [0, 0, 0];
     this.tiers = [0, 0, 0];
+    this.dragonOn = false;
     this.newRound();
   }
 
@@ -236,6 +246,7 @@ class Room {
     this.picks = [null, null, null];
     this.order = [];
     this.turn = 0;
+    this.dragon = this.dragonOn ? Math.floor(Math.random() * BUCKETS) : null;
   }
 
   startCollecting() {
@@ -260,6 +271,12 @@ class Room {
     const amounts = this.buckets.map((n, k) => (this.picks.includes(k) ? n : null));
     this.buckets = this.buckets.map(n => n * 2);
 
+    const dragon = this.dragon;
+    if (dragon != null) {           // the dragon takes everything in its bucket
+      this.buckets[dragon] = 0;
+      this.streak[dragon] = -1;      // (becomes 0 below: the bucket is empty now)
+    }
+
     const gains = [0, 0, 0];
     for (let k = 0; k < BUCKETS; k++) {
       const takers = [0, 1, 2].filter(i => this.picks[i] === k);
@@ -283,6 +300,13 @@ class Room {
     const best = Math.max(...coins);
     if (best >= WIN_COINS) winners = [0, 1, 2].filter(i => coins[i] === best);
 
+    // someone reached DRAGON_AT: the dragon appears from the next round on
+    let dragonSpawned = false;
+    if (!this.dragonOn && !winners.length && best >= DRAGON_AT) {
+      this.dragonOn = true;
+      dragonSpawned = true;
+    }
+
     this.results = {
       seq: ++this.resultsSeq,
       before: this.roundCoins.slice(),        // coins at the start of the round (public)
@@ -292,6 +316,8 @@ class Room {
       tiers,                       // bucket types during the round that just ended
       upgraded,                    // buckets that went up a level at the end of it
       newTiers: this.tiers.slice(), // bucket types from the next round on
+      dragon,                      // bucket the dragon emptied this round (or null)
+      dragonSpawned,               // the dragon appears from the next round
       spent: this.bets.map(b => b.amount),   // trimmed to your own bet in stateFor
       bets: this.bets.slice(),               // only your own is sent, as myBet
       picks: this.picks.slice(),
@@ -353,6 +379,7 @@ class Room {
       picks: this.picks,
       tiers: this.tiers,
       tierBonus: TIER_BONUS,
+      dragon: this.dragon,
       results: r && {
         ...r,
         bets: undefined,

@@ -41,9 +41,9 @@
     <!-- Place (screen 1) and Collect (screen 2) share the bucket row -->
     <section id="screen-play" class="screen hidden">
       <!-- Buckets, with their number on a rounded label in the middle -->
-      <div class="bucket" data-b="0" style="left:80px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 1"><span class="num">1</span><span class="bonus hidden"></span></div></div>
-      <div class="bucket" data-b="1" style="left:230px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 2"><span class="num">2</span><span class="bonus hidden"></span></div></div>
-      <div class="bucket" data-b="2" style="left:380px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 3"><span class="num">3</span><span class="bonus hidden"></span></div></div>
+      <div class="bucket" data-b="0" style="left:80px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 1"><span class="num">1</span><span class="bonus hidden"></span></div><img class="dragon hidden" src="/assets/dragon.png" alt="dragon"></div>
+      <div class="bucket" data-b="1" style="left:230px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 2"><span class="num">2</span><span class="bonus hidden"></span></div><img class="dragon hidden" src="/assets/dragon.png" alt="dragon"></div>
+      <div class="bucket" data-b="2" style="left:380px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 3"><span class="num">3</span><span class="bonus hidden"></span></div><img class="dragon hidden" src="/assets/dragon.png" alt="dragon"></div>
 
       <div class="picks" data-b="0" style="left:80px"></div>
       <div class="picks" data-b="1" style="left:230px"></div>
@@ -84,6 +84,18 @@
       <div id="up-row"></div>
       <div id="up-text"></div>
       <button id="up-continue" class="btn orange">Continue</button>
+    </section>
+
+    <!-- The dragon appears (after the leaderboard, once per game) -->
+    <section id="screen-dragon" class="screen hidden">
+      <div id="dragon-title">A dragon appears!</div>
+      <img id="dragon-big" src="/assets/dragon.png" alt="dragon">
+      <div id="dragon-text">
+        From now on, every round the dragon lands on a random&nbsp;bucket.
+        At the end of the round it takes <b>every coin</b> in that bucket,
+        so whoever picks it gets&nbsp;nothing.
+      </div>
+      <button id="dragon-continue" class="btn orange">Continue</button>
     </section>
     <!-- Flying coins and other effects draw here -->
     <div id="fx"></div>
