@@ -25,11 +25,6 @@ const TIER_BONUS = [0, 3, 5];   // coins added each round: normal, silver, golde
 // game. Each round it sits on a random bucket (everyone can see which) and at the end
 // of the round takes every coin in that bucket, so whoever picks it gets nothing.
 const DRAGON_AT = 20;
-// The dragon hunt: while the dragon is alive, players can also pay coins into a shared
-// hunt fund. When the fund reaches HUNT_GOAL at the end of a round, the dragon is
-// killed (before it eats, so its bucket is safe that round) and never comes back this
-// game. A round that falls short halves the fund (rounded down).
-const HUNT_GOAL = 12;
 const BUCKETS = 3;
 const SYMBOLS = ['square', 'triangle', 'circle'];
 
@@ -97,8 +92,6 @@ class Room {
     this.deposited = [0, 0, 0];        // coins players have put in each bucket, ever (secret)
     this.tiers = [0, 0, 0];            // 0 normal, 1 silver, 2 golden (public)
     this.dragonOn = false;             // has the dragon appeared this game?
-    this.dragonDead = false;           // was it hunted down?
-    this.huntFund = 0;                 // coins raised for the hunt so far (public)
     this.dragon = null;                // bucket the dragon sits on this round (public)
     this.botTimers = new Set();
   }
@@ -214,11 +207,7 @@ class Room {
     const coins = this.seats[i].coins;
     const amount = coins === 0 ? 0 : Math.max(1, Math.round(coins * (0.3 + Math.random() * 0.5)));
     const choices = [0, 1, 2].filter(k => k !== this.dragon);   // never feed the dragon
-    let hunt = 0;
-    if (this.dragon != null && coins - amount >= 2 && Math.random() < 0.5) {
-      hunt = Math.max(1, Math.floor((coins - amount) * 0.3));   // chip in for the hunt
-    }
-    return { bucket: choices[Math.floor(Math.random() * choices.length)], amount, hunt };
+    return { bucket: choices[Math.floor(Math.random() * choices.length)], amount };
   }
 
   botCollect(i) {
@@ -247,8 +236,6 @@ class Room {
     this.deposited = [0, 0, 0];
     this.tiers = [0, 0, 0];
     this.dragonOn = false;
-    this.dragonDead = false;
-    this.huntFund = 0;
     this.newRound();
   }
 
@@ -259,7 +246,7 @@ class Room {
     this.picks = [null, null, null];
     this.order = [];
     this.turn = 0;
-    this.dragon = this.dragonOn && !this.dragonDead ? Math.floor(Math.random() * BUCKETS) : null;
+    this.dragon = this.dragonOn ? Math.floor(Math.random() * BUCKETS) : null;
   }
 
   startCollecting() {
@@ -284,18 +271,7 @@ class Room {
     const amounts = this.buckets.map((n, k) => (this.picks.includes(k) ? n : null));
     this.buckets = this.buckets.map(n => n * 2);
 
-    const dragonAt = this.dragon;   // where the dragon sat this round
-    let hunt = null;
-    if (dragonAt != null) {
-      const contrib = this.bets.map(b => b.hunt || 0);
-      const fundBefore = this.huntFund;
-      const total = fundBefore + contrib.reduce((a, b) => a + b, 0);
-      const killed = total >= HUNT_GOAL;
-      this.huntFund = killed ? 0 : Math.floor(total / 2);
-      if (killed) this.dragonDead = true;
-      hunt = { contrib, fundBefore, total, goal: HUNT_GOAL, killed, fundAfter: this.huntFund };
-    }
-    const dragon = hunt && hunt.killed ? null : dragonAt;   // a slain dragon eats nothing
+    const dragon = this.dragon;
     if (dragon != null) {           // the dragon takes everything in its bucket
       this.buckets[dragon] = 0;
       this.streak[dragon] = -1;      // (becomes 0 below: the bucket is empty now)
@@ -341,8 +317,6 @@ class Room {
       upgraded,                    // buckets that went up a level at the end of it
       newTiers: this.tiers.slice(), // bucket types from the next round on
       dragon,                      // bucket the dragon emptied this round (or null)
-      dragonAt,                    // bucket the dragon sat on this round (or null)
-      hunt,                        // everyone's hunt contributions and the fund (or null)
       dragonSpawned,               // the dragon appears from the next round
       spent: this.bets.map(b => b.amount),   // trimmed to your own bet in stateFor
       bets: this.bets.slice(),               // only your own is sent, as myBet
@@ -359,11 +333,9 @@ class Room {
     if (this.phase !== 'betting' || this.bets[i]) return;
     const bucket = Number(msg.bucket), amount = Number(msg.amount);
     if (!Number.isInteger(bucket) || bucket < 0 || bucket >= BUCKETS) return;
-    const hunt = this.dragon != null ? Number(msg.hunt || 0) : 0;   // only while the dragon is alive
-    if (!Number.isInteger(amount) || amount < 0) return;
-    if (!Number.isInteger(hunt) || hunt < 0 || amount + hunt > this.seats[i].coins) return;
-    this.seats[i].coins -= amount + hunt;
-    this.bets[i] = { bucket, amount, hunt };
+    if (!Number.isInteger(amount) || amount < 0 || amount > this.seats[i].coins) return;
+    this.seats[i].coins -= amount;
+    this.bets[i] = { bucket, amount };
     if (this.bets.every(Boolean)) this.startCollecting();
     this.broadcast();
   }
@@ -408,8 +380,6 @@ class Room {
       tiers: this.tiers,
       tierBonus: TIER_BONUS,
       dragon: this.dragon,
-      huntFund: this.huntFund,
-      huntGoal: HUNT_GOAL,
       results: r && {
         ...r,
         bets: undefined,

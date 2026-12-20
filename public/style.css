@@ -189,11 +189,11 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 .amount.eaten img { opacity: .4; }
 
 /* Dragon intro screen */
-#dragon-title { left: 0; right: 0; top: 70px; text-align: center; font-size: 40px; font-weight: 600; }
-#dragon-big { left: 224px; top: 135px; width: 152px; height: 144px; image-rendering: pixelated; }
+#dragon-title { left: 0; right: 0; top: 100px; text-align: center; font-size: 40px; font-weight: 600; }
+#dragon-big { left: 205px; top: 170px; width: 190px; height: 180px; image-rendering: pixelated; }
 #dragon-text {
-  left: 24px; right: 24px; top: 305px;
-  text-align: center; font-size: 22px; line-height: 1.35;
+  left: 40px; right: 40px; top: 400px;
+  text-align: center; font-size: 24px; line-height: 1.4;
 }
 #dragon-continue { top: 645px; }
 
@@ -254,28 +254,6 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   text-align: center;
 }
 #put { left: 195px; width: 210px; }   /* narrow, centred, with the step buttons around it */
-
-/* Kill dragon box (blue), under the pink one while the dragon is alive */
-#hunt {
-  left: 195px; width: 210px; top: 550px; height: 88px;
-  background: #83fcf8; cursor: default;
-  justify-content: flex-start; gap: 10px; padding: 0 12px;
-}
-#hunt .bow { width: 32px; height: 66px; }       /* 2x the 16x33 sprite */
-.hunt-col { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
-.hunt-title { font-size: 20px; font-weight: 600; }
-#hunt-amount { display: inline-block; min-width: 44px; border-bottom: 2px solid #111; text-align: center; }
-#hunt-progress { font-size: 18px; color: #333; margin-left: 4px; }
-.step[data-target="hunt"] { top: 551px !important; }
-
-/* with the Kill dragon box showing, the pink box, its buttons and Place make room */
-#screen-play.hunting #put { top: 452px; height: 88px; }
-#screen-play.hunting .step[data-target="bet"] { top: 453px; }
-#screen-play.hunting #action { top: 652px; height: 110px; }
-
-.inline-bow { width: 13px; height: 27px; vertical-align: -6px; margin: 0 2px; image-rendering: pixelated; }
-.hunt-line { display: flex; align-items: center; gap: 6px; }
-.hunt-line .slain { font-weight: 700; color: #c00; }
 #put .coin { width: 46px; height: 46px; margin-left: 4px; }
 .step {
   top: 492px; width: 66px; height: 86px;   /* centred on the pink box */

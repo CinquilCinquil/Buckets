@@ -19,7 +19,6 @@ Open `http://localhost:3000`, or the network address the server prints, on up to
 - Every bucket doubles, and each chosen bucket is split evenly between the players who chose it (leftover coins are removed). Coins in a bucket nobody chose stay there for later rounds.
 - **Bucket upgrades:** once players have put more than 10 coins into a bucket over the whole game, it becomes **silver** and gets 3 bonus coins every round. Past 30 coins put in, it becomes **golden** and gets 5 bonus coins every round. Bonus coins stay in the bucket until someone picks it. Doubled and bonus coins don't count toward upgrades.
 - **The dragon:** once any player reaches 20 coins, a dragon appears for the rest of the game. Every round it lands on a random bucket, and at the end of the round it takes every coin in that bucket, so whoever picks it gets nothing.
-- **Dragon hunt:** while the dragon is alive, the blue *Kill dragon* box lets each player put coins into a shared hunt fund (on top of their bucket bet). When the fund reaches 12 at the end of a round, the dragon is slain before it eats and doesn't return this game. If the hunt falls short, the fund is halved (rounded down). Everyone's contribution is shown after the bucket amounts.
 - The first player to reach WIN_COINS coins wins.
 
 ## Files
