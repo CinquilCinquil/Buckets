@@ -255,3 +255,6 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 .stack .icon { position: absolute; left: 10px; }
 .count { position: absolute; top: 555px; width: 100px; text-align: center; font-size: 28px; }
 .gain { position: absolute; top: 592px; width: 160px; text-align: center; font-size: 16px; color: #888; }
+
+/* Leaderboard Continue sits a little lower, clear of the "you put / got" line */
+#continue { top: 645px; }
