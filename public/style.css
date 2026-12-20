@@ -238,9 +238,9 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 /* Leaderboard */
 #win-line {
   left: 100px; width: 375px; height: 0;
-  border-top: 3px dashed #6ff0f8;
+  border-top: 3px dashed #ffc000;
 }
-#win-label { left: 490px; font-size: 22px; color: #6ff0f8; }
+#win-label { left: 490px; font-size: 22px; color: #ffc000; }
 #win-title {
   left: 100px; right: 20px; top: 110px;
   text-align: center; font-size: 34px; font-weight: 600;
