@@ -93,7 +93,7 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 .tb-item .icon { width: 23px; height: 23px; }
 .tb-item img { width: 19px; height: 19px; }
 
-#you-put { left: 40px; right: 40px; top: 440px; text-align: center; font-size: 24px; }
+#you-put { left: 40px; right: 40px; top: 535px; text-align: center; font-size: 24px; }
 
 /* Effects layer (flying coins) */
 #fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
@@ -145,12 +145,28 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 .bucket {
   top: 170px; width: 116px; height: 108px;
-  border: 1.5px solid transparent;
-  border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
 }
-.bucket.sel { border-color: #ffc000; }
+/* Selection frame: a rounded rectangle that gently shrinks and grows */
+.bucket::before {
+  content: '';
+  position: absolute; inset: 0;
+  border: 3px solid #ffc000;
+  border-radius: 10px;
+  opacity: 0;
+  transform: scale(.9);
+  transition: opacity .15s, transform .15s;
+  pointer-events: none;
+}
+.bucket.sel::before {
+  opacity: 1;
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(.94); }
+  50%      { transform: scale(1.06); }
+}
 .bucket img { width: 80px; height: 85px; }
 .bucket.blocked { opacity: .3; cursor: default; }
 
@@ -178,7 +194,7 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   cursor: pointer;
 }
 .btn:disabled, .btn.disabled { opacity: .45; cursor: default; }
-.pink   { top: 370px; height: 102px; background: #ff14dc; justify-content: flex-start; padding-left: 14px; gap: 6px; }
+.pink   { top: 500px; height: 102px; background: #ff14dc; justify-content: flex-start; padding-left: 14px; gap: 6px; }
 .cyan   { top: 485px; height: 120px; background: #83fcf8; cursor: default; }
 .orange { top: 617px; height: 133px; background: #ffcf3c; }
 .orange:active:not(:disabled) { filter: brightness(.93); }
@@ -200,12 +216,6 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 #amount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .coin { width: 56px; height: 56px; margin-left: 10px; }
 
-.arrow {
-  top: 515px; width: 30px; height: 48px;
-  padding: 0; border: 0; background: none; cursor: pointer;
-}
-.arrow svg { width: 27px; height: 45px; fill: none; stroke: #222; stroke-width: 2; }
-.arrow:disabled { opacity: .3; }
 
 /* Leaderboard */
 #win-line {

@@ -226,9 +226,6 @@ function renderPlay() {
     b.classList.toggle('sel', canChoose && k === sel);
     b.classList.toggle('blocked', state.phase === 'collecting' && k === state.blocked);
   }
-  $('#bucket-name').textContent = `Bucket ${sel + 1}`;
-  $('#prev').disabled = $('#next').disabled = !canChoose;
-  $('#bucket-name').classList.toggle('disabled', !canChoose);
 
   // who collects from which bucket (public during the collect phase)
   for (const p of $$('.picks')) {
@@ -261,21 +258,19 @@ function renderPlay() {
         `You put ${state.myBet.amount} in bucket ${state.myBet.bucket + 1}. Waiting for `,
         ...waiting.map(p => icon(p.symbol))
       );
-      $('#bucket-name').textContent = `Bucket ${state.myBet.bucket + 1}`;
     } else {
-      status.replaceChildren(`Choose a bucket and how much to put in it`);
+      status.replaceChildren('Tap a bucket, then choose how much to put in it');
     }
   } else {
     put.classList.add('hidden');
-    action.textContent = 'Collect';
+    action.textContent = 'Pick';
     action.disabled = !myTurn;
     if (myTurn) {
       status.replaceChildren(state.blocked != null
-        ? `Your turn — collect from any bucket but ${state.blocked + 1}`
-        : 'Your turn — pick a bucket to collect');
+        ? `Your turn — tap any bucket but ${state.blocked + 1} to pick`
+        : 'Your turn — tap a bucket to pick');
     } else if (state.picks[state.seat] != null) {
-      status.replaceChildren('Waiting for ', icon(state.players[state.current].symbol), ' to collect…');
-      $('#bucket-name').textContent = `Bucket ${state.picks[state.seat] + 1}`;
+      status.replaceChildren('Waiting for ', icon(state.players[state.current].symbol), ' to pick…');
     } else {
       const ahead = state.order.indexOf(state.seat) - state.order.indexOf(state.current);
       status.replaceChildren(
@@ -330,10 +325,7 @@ function renderReveal() {
   $('#status').replaceChildren(showAmounts ? '' : 'Everyone has chosen!');
   $('#you-put').textContent = youPutText(r.myBet);
   $('#you-put').classList.remove('hidden');
-  $('#bucket-name').textContent = r.picks[state.seat] != null ? `Bucket ${r.picks[state.seat] + 1}` : '';
-  $('#bucket-name').classList.add('disabled');
-  $('#prev').disabled = $('#next').disabled = true;
-  $('#action').textContent = showAmounts ? 'Continue' : 'Collect';
+  $('#action').textContent = showAmounts ? 'Continue' : 'Pick';
   $('#action').disabled = !showAmounts;
 
   if (!revealTimer && !showAmounts) {
@@ -460,15 +452,6 @@ function pick(b) {
   sel = b;
   render();
 }
-function cycle(dir) {  // step to the next bucket, skipping one you can't collect from
-  if (!canChooseNow()) return;
-  let b = sel;
-  do b = (b + dir + 3) % 3; while (isBlocked(b));
-  pick(b);
-}
-
-$('#prev').onclick = () => cycle(-1);
-$('#next').onclick = () => cycle(1);
 for (const b of $$('.bucket')) b.onclick = () => pick(Number(b.dataset.b));
 
 $('#amount').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
@@ -503,7 +486,7 @@ $('#continue').onclick = () => {
 // Coins fly from the "Put" box into the chosen bucket.
 function flyCoins(amount, bucket) {
   const fx = $('#fx');
-  const from = { x: 380 - 23, y: 421 - 23 };                    // the coin in the pink box
+  const from = { x: 380 - 23, y: 551 - 23 };                    // the coin in the pink box
   const to = { x: [183, 288, 390][bucket] - 23, y: 205 - 23 };  // the bucket's mouth
   const count = Math.min(amount, 12);
   for (let k = 0; k < count; k++) {

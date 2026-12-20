@@ -1,6 +1,6 @@
 # Buckets
 
-A three-player browser game for phones. Each round, players secretly put coins into one of three buckets, then take turns choosing a bucket to collect from. Buckets double before they are paid out, shared buckets are split, and the first player to reach 32 coins wins.
+A three-player browser game for phones. Each round, players secretly put coins into one of three buckets, then take turns picking a bucket to take coins from. Buckets double before they are paid out, shared buckets are split, and the first player to reach 32 coins wins.
 
 ## Run it
 
@@ -15,7 +15,7 @@ Open `http://localhost:3000`, or the network address the server prints, on up to
 
 - Everyone starts with 1 coin.
 - **Place:** choose a bucket and how many of your coins to put in it. Bets are secret.
-- **Collect:** players pick a bucket in order of who had the most coins at the start of the round (ties are random). You can't collect from the same bucket two rounds in a row.
+- **Pick:** players pick a bucket to take coins from, in order of who had the most coins at the start of the round (ties are random). You can't pick the same bucket two rounds in a row.
 - Every bucket doubles, and each chosen bucket is split evenly between the players who chose it (leftover coins are removed). Coins in a bucket nobody chose stay there for later rounds.
 - The first player to reach 32 coins wins.
 
