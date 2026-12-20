@@ -311,6 +311,8 @@ function renderPlay() {
   }
 
   const status = $('#status');
+  status.classList.remove('warn');
+  $('#put').classList.remove('over');
   const put = $('#put');
   const action = $('#action');
 
@@ -333,7 +335,16 @@ function renderPlay() {
         ...waiting.map(p => icon(p.symbol))
       );
     } else {
-      status.replaceChildren('Tap a bucket, then choose how much to put in it');
+      // warn when your coins alone (plus the bucket's bonus) are more than it can hold
+      const tier = tiersNow()[sel] || 0;
+      const cap = (state.tierCapacity || [10, 15, 20])[tier];
+      const bonus = (state.tierBonus || [0, 3, 5])[tier];
+      const over = betAmount + bonus > cap;
+      status.classList.toggle('warn', over);
+      $('#put').classList.toggle('over', over);
+      status.replaceChildren(...(over
+        ? ['\u26a0', miniBucket(sel), `only holds ${cap}`, coinSprite(), bonus ? `(+${bonus} bonus) \u2014 extra coins will spill` : '\u2014 extra coins will spill']
+        : ['Tap a bucket, then choose how much to put in it']));
     }
   } else {
     put.classList.add('hidden');
@@ -427,6 +438,7 @@ function renderReveal() {
   }
   $('#put').classList.add('hidden');
   for (const b of $$('.step')) b.classList.add('hidden');
+  $('#status').classList.remove('warn');
   $('#status').replaceChildren(showAmounts ? '' : spilling ? 'Overflow!' : 'Everyone has chosen!');
   if (spilling && spilledSeq !== r.seq) {          // coins pour out of the overfull buckets
     spilledSeq = r.seq;

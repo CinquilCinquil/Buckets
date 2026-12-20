@@ -235,6 +235,8 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
   text-align: center; font-size: 24px;
   display: flex; gap: 8px; justify-content: center; align-items: center;
 }
+#status.warn { color: #d22; font-size: 20px; font-weight: 600; gap: 6px; }
+#put.over { box-shadow: 0 0 0 4px #d22; }   /* more coins than the chosen bucket holds */
 
 /* Buttons */
 .btn {
