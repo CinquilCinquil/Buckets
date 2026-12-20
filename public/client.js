@@ -118,7 +118,12 @@ function onState(s) {
   if (key !== lastPhaseKey) {      // new phase: reset bucket selection / input
     lastPhaseKey = key;
     sel = 0;
-    if (s.phase === 'collecting' && s.blocked === 0) sel = 1;
+    if (s.phase === 'collecting') {
+      // start on the bucket you put your coins in, unless you can't pick it this round
+      const mine = s.myBet ? s.myBet.bucket : null;
+      if (mine != null && mine !== s.blocked) sel = mine;
+      else if (s.blocked === 0) sel = 1;
+    }
     if (s.phase === 'betting') betAmount = Math.min(1, s.coins);
   }
   render();
