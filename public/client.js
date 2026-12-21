@@ -273,14 +273,17 @@ function renderLobby() {
     : 'Share the code with a friend';
 }
 
-// Put the dragon on bucket `k` (null: no dragon).
-function setDragon(k) {
-  for (const b of $$('.bucket')) b.querySelector('.dragon').classList.toggle('hidden', Number(b.dataset.b) !== k);
+// Show the dragon: waiting in the corner (k = null) or flying to / sitting on bucket k.
+function setDragon(present, k = null) {
+  const d = $('#dragon');
+  d.classList.toggle('hidden', !present);
+  d.classList.toggle('landed', k != null);
+  d.style.left = k != null ? [150, 300, 450][k] - 47 + 'px' : '';
 }
 
 function renderPlay() {
   show('screen-play');
-  setDragon(state.dragon ?? null);
+  setDragon(!!state.dragonOn);
   setBucketTiers(tiersNow());
   renderTopbar(i => (i === state.seat ? state.coins : state.players[i].coins));
   for (const b of $$('.bucket')) b.classList.remove('shake');
@@ -375,8 +378,11 @@ function renderPlay() {
 // After the last pick: show everyone's choice with the buckets shaking, then the leaderboard.
 let revealed = 0;       // results seq whose reveal has finished
 let revealTimer = null;
-let revealStage = { seq: 0, spill: false, amounts: false };   // shake, then spill, then amounts
+// shake, then spill (if a bucket overflowed), then dragon (if it has a bucket to rob), then amounts
+let revealStage = { seq: 0, spill: false, dragon: false, amounts: false };
 const SPILL_MS = 1900;
+const DRAGON_MS = 1300;   // flight to the bucket plus a short pause
+let chompSeq = 0;         // results seq whose chomp has played
 const SHAKE_MS = 2000;
 
 // The yellow button turns into "Continue" once the amounts are showing.
@@ -389,16 +395,25 @@ function renderReveal() {
   const r = state.results;
   show('screen-play');
   renderTopbar(i => (i === state.seat ? r.before[i] - r.spent[i] : r.before[i]));
-  if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, spill: false, amounts: false };
+  if (revealStage.seq !== r.seq) revealStage = { seq: r.seq, spill: false, dragon: false, amounts: false };
   const showAmounts = revealStage.amounts;
-  const spilling = revealStage.spill && !showAmounts;
+  const dragonFlying = revealStage.dragon && !showAmounts;
+  const spilling = revealStage.spill && !revealStage.dragon && !showAmounts;
   const spill = r.spill || [0, 0, 0];
   const roundTiers = r.tiers || [0, 0, 0];
   setBucketTiers(roundTiers);   // upgrades are shown on their own screen after the leaderboard
-  setDragon(r.dragon ?? null);
+  setDragon(!!r.dragonActive, revealStage.dragon ? r.dragon : null);
+  if (showAmounts && r.dragon != null && chompSeq !== r.seq) {   // it has landed: chomp
+    chompSeq = r.seq;
+    $('#dragon').animate([
+      { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(18px) scale(1.2)' },
+      { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(18px) scale(1.2)' },
+      { transform: 'translateY(0) scale(1)' },
+    ], { duration: 900, easing: 'ease-in-out' });
+  }
   for (const b of $$('.bucket')) {
     b.classList.remove('sel', 'blocked');
-    b.classList.toggle('shake', !showAmounts && !spilling);
+    b.classList.toggle('shake', !showAmounts && !spilling && !dragonFlying);
   }
   for (const a of $$('.amount')) {
     const n = r.amounts[Number(a.dataset.b)];
@@ -427,13 +442,6 @@ function renderReveal() {
     a.replaceChildren(String(n), coin, x2);
     const eaten = Number(a.dataset.b) === r.dragon;   // the dragon took this bucket
     a.classList.toggle('eaten', eaten);
-    if (eaten) {
-      $(`.bucket[data-b="${r.dragon}"] .dragon`).animate([
-        { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(18px) scale(1.2)' },
-        { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(18px) scale(1.2)' },
-        { transform: 'translateY(0) scale(1)' },
-      ], { duration: 900, delay: 300, easing: 'ease-in-out' });
-    }
     a.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .7 }, { transform: 'scale(1)' }],
       { duration: 350, delay: Number(a.dataset.b) * 120, easing: 'ease-out', fill: 'backwards' });
   }
@@ -444,7 +452,7 @@ function renderReveal() {
   $('#put').classList.add('hidden');
   for (const b of $$('.step')) b.classList.add('hidden');
   $('#status').classList.remove('warn');
-  $('#status').replaceChildren(showAmounts ? '' : spilling ? 'Overflow!' : 'Everyone has chosen!');
+  $('#status').replaceChildren(showAmounts || dragonFlying ? '' : spilling ? 'Overflow!' : 'Everyone has chosen!');
   if (spilling && spilledSeq !== r.seq) {          // coins pour out of the overfull buckets
     spilledSeq = r.seq;
     spill.forEach((lost, k) => { if (lost) spillCoins(k, lost > 0 ? lost : 5, (r.tierCapacity || state.tierCapacity || [10, 15, 20])[roundTiers[k]]); });
@@ -457,13 +465,14 @@ function renderReveal() {
   if (!revealTimer && !showAmounts) {
     const seq = r.seq;
     const overflowed = spill.some(Boolean);
-    revealTimer = setTimeout(() => {   // shake -> spill (if a bucket overflowed) -> amounts
+    const robbed = r.dragon != null;
+    revealTimer = setTimeout(() => {   // on to the next stage that applies
       revealTimer = null;
-      revealStage = overflowed && !revealStage.spill
-        ? { seq, spill: true, amounts: false }
-        : { seq, spill: overflowed, amounts: true };
+      if (overflowed && !revealStage.spill) revealStage = { seq, spill: true, dragon: false, amounts: false };
+      else if (robbed && !revealStage.dragon) revealStage = { seq, spill: overflowed, dragon: true, amounts: false };
+      else revealStage = { seq, spill: overflowed, dragon: robbed, amounts: true };
       render();
-    }, revealStage.spill ? SPILL_MS : SHAKE_MS);
+    }, revealStage.dragon ? DRAGON_MS : revealStage.spill ? SPILL_MS : SHAKE_MS);
   }
 }
 
@@ -596,7 +605,8 @@ function resetRoundUI() {
   clearTimeout(upgradeTimer);
   upgradeTimer = null;
   animatedSeq = 0;
-  revealStage = { seq: 0, spill: false, amounts: false };
+  revealStage = { seq: 0, spill: false, dragon: false, amounts: false };
+  chompSeq = 0;
   clearTimeout(revealTimer);
   revealTimer = null;
   clearTimeout(stackAnim);

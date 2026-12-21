@@ -25,8 +25,9 @@ const TIER_BONUS = [0, 3, 5];   // coins added each round: normal, silver, golde
 const TIER_CAPACITY = [10, 15, 20];
 
 // The dragon: once any player reaches DRAGON_AT coins it appears for the rest of the
-// game. Each round it sits on a random bucket (everyone can see which) and at the end
-// of the round takes every coin in that bucket, so whoever picks it gets nothing.
+// game. Each round it waits until everyone has picked, then goes to the bucket with the
+// most coins (after any overflow; ties are random) and takes everything in it, so
+// whoever picked that bucket gets nothing.
 const DRAGON_AT = 20;
 const BUCKETS = 3;
 const SYMBOLS = ['square', 'triangle', 'circle'];
@@ -95,7 +96,6 @@ class Room {
     this.deposited = [0, 0, 0];        // coins players have put in each bucket, ever (secret)
     this.tiers = [0, 0, 0];            // 0 normal, 1 silver, 2 golden (public)
     this.dragonOn = false;             // has the dragon appeared this game?
-    this.dragon = null;                // bucket the dragon sits on this round (public)
     this.botTimers = new Set();
   }
 
@@ -208,8 +208,7 @@ class Room {
   // coins at the start of the round, the public picks and which buckets went uncollected.
   botBet(i) {
     const coins = this.seats[i].coins;
-    const choices = [0, 1, 2].filter(k => k !== this.dragon);   // never feed the dragon
-    const bucket = choices[Math.floor(Math.random() * choices.length)];
+    const bucket = Math.floor(Math.random() * BUCKETS);
     // never put in more than the bucket can hold (its bonus coins take up room too)
     const room = Math.max(0, TIER_CAPACITY[this.tiers[bucket]] - TIER_BONUS[this.tiers[bucket]]);
     const want = coins === 0 ? 0 : Math.max(1, Math.round(coins * (0.3 + Math.random() * 0.5)));
@@ -219,16 +218,21 @@ class Room {
   botCollect(i) {
     const others = [0, 1, 2].filter(j => j !== i);
     const guessOthers = others.reduce((sum, j) => sum + this.roundCoins[j] * 0.5, 0) / BUCKETS; // per bucket
-    let best = null, bestScore = -Infinity;
-    for (let k = 0; k < BUCKETS; k++) {
-      if (k === this.lastPicks[i]) continue;
-      if (k === this.dragon) { if (best == null) best = k; continue; }   // only if nothing else
+    // best guess of what each bucket holds
+    const inside = [0, 1, 2].map(k => {
       const own = this.bets[i].bucket === k ? this.bets[i].amount : 0;
       const bonus = TIER_BONUS[this.tiers[k]] * (1 + this.streak[k]);   // public bonus coins
       const carry = this.streak[k] * guessOthers * 1.5 + bonus;          // plus left-overs
+      return Math.min(own + guessOthers + carry, TIER_CAPACITY[this.tiers[k]]);
+    });
+    // the dragon will go for the fullest bucket, so be wary of the one that looks fullest
+    const risky = this.dragonOn ? inside.indexOf(Math.max(...inside)) : null;
+    let best = null, bestScore = -Infinity;
+    for (let k = 0; k < BUCKETS; k++) {
+      if (k === this.lastPicks[i]) continue;
       const sharing = 1 + this.picks.filter(p => p === k).length;
-      const inside = Math.min(own + guessOthers + carry, TIER_CAPACITY[this.tiers[k]]);
-      const score = (inside * 2) / sharing * (0.75 + Math.random() * 0.5);
+      let score = (inside[k] * 2) / sharing * (0.75 + Math.random() * 0.5);
+      if (k === risky) score *= 0.3;
       if (score > bestScore) { bestScore = score; best = k; }
     }
     return best;
@@ -253,7 +257,6 @@ class Room {
     this.picks = [null, null, null];
     this.order = [];
     this.turn = 0;
-    this.dragon = this.dragonOn ? Math.floor(Math.random() * BUCKETS) : null;
   }
 
   startCollecting() {
@@ -284,8 +287,13 @@ class Room {
     const amounts = this.buckets.map((n, k) => (this.picks.includes(k) ? n : null));
     this.buckets = this.buckets.map(n => n * 2);
 
-    const dragon = this.dragon;
-    if (dragon != null) {           // the dragon takes everything in its bucket
+    // everyone has picked: the dragon goes for the bucket with the most coins
+    const dragonActive = this.dragonOn;
+    let dragon = null;
+    const most = Math.max(...this.buckets);
+    if (dragonActive && most > 0) {
+      const fullest = [0, 1, 2].filter(k => this.buckets[k] === most);
+      dragon = fullest[Math.floor(Math.random() * fullest.length)];
       this.buckets[dragon] = 0;
       this.streak[dragon] = -1;      // (becomes 0 below: the bucket is empty now)
     }
@@ -330,6 +338,7 @@ class Room {
       tiers,                       // bucket types during the round that just ended
       upgraded,                    // buckets that went up a level at the end of it
       newTiers: this.tiers.slice(), // bucket types from the next round on
+      dragonActive,                // was the dragon around this round?
       dragon,                      // bucket the dragon emptied this round (or null)
       dragonSpawned,               // the dragon appears from the next round
       spent: this.bets.map(b => b.amount),   // trimmed to your own bet in stateFor
@@ -394,7 +403,7 @@ class Room {
       tiers: this.tiers,
       tierBonus: TIER_BONUS,
       tierCapacity: TIER_CAPACITY,
-      dragon: this.dragon,
+      dragonOn: this.dragonOn,
       results: r && {
         ...r,
         bets: undefined,

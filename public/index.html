@@ -41,9 +41,9 @@
     <!-- Place (screen 1) and Collect (screen 2) share the bucket row -->
     <section id="screen-play" class="screen hidden">
       <!-- Buckets, with their number on a rounded label in the middle -->
-      <div class="bucket" data-b="0" style="left:80px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 1"><span class="num">1</span><span class="bonus hidden"></span></div><img class="dragon hidden" src="/assets/dragon.png" alt="dragon"></div>
-      <div class="bucket" data-b="1" style="left:230px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 2"><span class="num">2</span><span class="bonus hidden"></span></div><img class="dragon hidden" src="/assets/dragon.png" alt="dragon"></div>
-      <div class="bucket" data-b="2" style="left:380px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 3"><span class="num">3</span><span class="bonus hidden"></span></div><img class="dragon hidden" src="/assets/dragon.png" alt="dragon"></div>
+      <div class="bucket" data-b="0" style="left:80px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 1"><span class="num">1</span><span class="bonus hidden"></span></div></div>
+      <div class="bucket" data-b="1" style="left:230px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 2"><span class="num">2</span><span class="bonus hidden"></span></div></div>
+      <div class="bucket" data-b="2" style="left:380px"><div class="art"><img src="/assets/bucket.png" alt="Bucket 3"><span class="num">3</span><span class="bonus hidden"></span></div></div>
 
       <div class="picks" data-b="0" style="left:80px"></div>
       <div class="picks" data-b="1" style="left:230px"></div>
@@ -52,6 +52,9 @@
       <div class="amount" data-b="0" style="left:80px"></div>
       <div class="amount" data-b="1" style="left:230px"></div>
       <div class="amount" data-b="2" style="left:380px"></div>
+
+      <!-- Waits in the corner, then flies to the fullest bucket once everyone has picked -->
+      <img id="dragon" class="hidden" src="/assets/dragon.png" alt="dragon">
 
       <div id="status"></div>
       <div id="you-put" class="hidden"></div>
@@ -91,9 +94,9 @@
       <div id="dragon-title">A dragon appears!</div>
       <img id="dragon-big" src="/assets/dragon.png" alt="dragon">
       <div id="dragon-text">
-        From now on, every round the dragon lands on a random&nbsp;bucket.
-        At the end of the round it takes <b>every coin</b> in that bucket,
-        so whoever picks it gets&nbsp;nothing.
+        From now on, once everyone has picked, the dragon flies to the bucket
+        with the <b>most coins</b> and takes them all,
+        so whoever picked it gets&nbsp;nothing.
       </div>
       <button id="dragon-continue" class="btn orange">Continue</button>
     </section>

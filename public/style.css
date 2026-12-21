@@ -174,13 +174,16 @@ img, .icon { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 
 /* Bonus coins a silver / golden bucket gets each round */
-/* The dragon perched on its bucket */
-.dragon {
-  position: absolute; left: 32px; top: -46px;
-  width: 76px; height: 72px;              /* 4x the 19x18 sprite */
-  pointer-events: none;
+/* The dragon: waits small in the top right corner of the screen... */
+#dragon {
+  left: 532px; top: calc(8px - var(--shift, 0px));
+  width: 57px; height: 54px;              /* 3x the 19x18 sprite */
+  z-index: 4; pointer-events: none;
   animation: perch 1.6s ease-in-out infinite;
+  transition: left .9s ease-in-out, top .9s ease-in-out, width .9s ease-in-out, height .9s ease-in-out;
 }
+/* ...and flies to its bucket (left is set per bucket) */
+#dragon.landed { top: 114px; width: 95px; height: 90px; }   /* 5x */
 @keyframes perch {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-5px); }
